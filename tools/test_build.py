@@ -1,6 +1,8 @@
 import base64
 import hashlib
 import html
+import pathlib
+import tempfile
 import unittest
 from datetime import date
 
@@ -240,6 +242,106 @@ class TestRender(unittest.TestCase):
         self.assertIn('src="italy/images/01.jpg"', h)
         self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
         self.assertIn("还没有行程", build.render_index([]))
+
+
+def write_notes(root, **files):
+    d = root / "notes"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, xml in files.items():
+        (d / (name + ".enex")).write_bytes(xml)
+
+
+ENML_PREAMBLE = ('<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n'
+                 '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">')
+
+
+def trip_enex(place, dates="2020/1/1-2020/1/2", img=True):
+    tag = ""
+    res = ""
+    data = b"\xff\xd8jpeg-" + place.encode()
+    if img:
+        res = make_resource("image/jpeg", data)
+        tag = '<en-media type="image/jpeg" hash="%s"/>' % hashlib.md5(data).hexdigest()
+    enml = (ENML_PREAMBLE + "<en-note><div>▲ %s</div>%s<div>TTL 2天</div>"
+            '<div><b><span style="font-size: 18px;">Tally</span></b></div>'
+            '<div>Total: <b>¥100</b></div></en-note>') % (place, tag)
+    return make_enex("Itinerary&Tally(%s, %s)" % (place, dates), enml, resources=res)
+
+
+class TestBuild(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name)
+        (self.root / "notes").mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_incremental_second_run_leaves_page_untouched(self):
+        write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
+        r1 = build.build(self.root)
+        self.assertEqual(sorted(r1.rebuilt), ["alpha", "beta"])
+        sentinel = self.root / "alpha" / "KEEP"
+        sentinel.write_text("x")
+        before = (self.root / "site.json").read_bytes()
+        r2 = build.build(self.root)
+        self.assertEqual(sorted(r2.unchanged), ["alpha", "beta"])
+        self.assertTrue(sentinel.exists())
+        self.assertEqual((self.root / "site.json").read_bytes(), before)
+
+    def test_changed_file_rebuilds_and_removed_file_prunes(self):
+        write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
+        build.build(self.root)
+        (self.root / "notes" / "a.enex").write_bytes(trip_enex("Alpha", dates="2020/1/1-2020/1/3"))
+        r = build.build(self.root)
+        self.assertEqual(r.rebuilt, ["alpha"])
+        (self.root / "notes" / "b.enex").unlink()
+        r = build.build(self.root)
+        self.assertEqual(r.removed, ["beta"])
+        self.assertFalse((self.root / "beta").exists())
+        self.assertNotIn("beta", (self.root / "site.json").read_text(encoding="utf-8"))
+
+    def test_explicit_mode_touches_only_named_note(self):
+        write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
+        build.build(self.root)
+        (self.root / "beta" / "KEEP").write_text("x")
+        manifest = (self.root / "site.json").read_bytes()
+        (self.root / "notes" / "a.enex").write_bytes(trip_enex("Alpha", dates="2020/1/1-2020/1/9"))
+        build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
+        self.assertTrue((self.root / "beta" / "KEEP").exists())
+        self.assertEqual((self.root / "site.json").read_bytes(), manifest)
+        self.assertIn("2020/1/9", (self.root / "alpha" / "index.html").read_text(encoding="utf-8"))
+
+    def test_slug_collisions_are_fatal_before_writing(self):
+        (self.root / "notes" / "x.enex").write_bytes(trip_enex("Same Place"))
+        (self.root / "notes" / "y.enex").write_bytes(trip_enex("Same Place"))
+        with self.assertRaises(build.BuildError):
+            build.build(self.root)
+        self.assertFalse((self.root / "same-place").exists())
+
+    def test_reserved_slug_is_fatal(self):
+        write_notes(self.root, a=trip_enex("assets"))
+        with self.assertRaises(build.BuildError):
+            build.build(self.root)
+
+    def test_missing_hash_aborts_atomically(self):
+        write_notes(self.root, a=trip_enex("Alpha"))
+        build.build(self.root)
+        sentinel = self.root / "alpha" / "KEEP"
+        sentinel.write_text("x")
+        bad = make_enex("Itinerary&Tally(Bad, 2020/1/1-2020/1/2)",
+                        '<en-note><en-media type="image/jpeg" hash="deadbeef"/></en-note>')
+        (self.root / "notes" / "bad.enex").write_bytes(bad)
+        with self.assertRaises(build.BuildError):
+            build.build(self.root)
+        self.assertTrue(sentinel.exists())
+        self.assertFalse((self.root / "bad").exists())
+
+    def test_non_matching_titles_are_skipped(self):
+        write_notes(self.root, a=trip_enex("Alpha"))
+        (self.root / "notes" / "junk.enex").write_bytes(make_enex("Shopping", "<en-note/>"))
+        r = build.build(self.root)
+        self.assertEqual(r.rebuilt, ["alpha"])
 
 
 if __name__ == "__main__":

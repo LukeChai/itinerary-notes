@@ -1,9 +1,15 @@
 import base64
 import hashlib
 import html
+import json
+import os
 import re
+import shutil
+import sys
+import tempfile
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 
 
 class BuildError(Exception):
@@ -209,6 +215,7 @@ class Trip:
     days: int | None
     cover: str | None
     fingerprint: str
+    note: Note | None = None
 
 
 SITE_CSS = """\
@@ -320,3 +327,205 @@ def render_index(trips):
         '<header class="hero"><div class="hero-inner"><h1>旅行攻略</h1>'
         f'<div class="meta">{len(ordered)} 篇</div></div></header>'
         + body + "</body></html>")
+
+
+RESERVED = {"assets", "notes", "tools", "docs", "samples", ".git"}
+
+
+def trip_from_note(note):
+    split = split_title(note.title)
+    if split is None:
+        return None
+    place, dates_text = split
+    start, end = parse_date_range(dates_text) or (None, None)
+    days = days_from_body(note.enml)
+    if days is None and start is not None and end is not None:
+        days = (end - start).days + 1
+    slug = slugify(place)
+    if not slug:
+        raise BuildError(f"empty slug for note: {note.title}")
+    if slug in RESERVED:
+        raise BuildError(f"reserved slug '{slug}' for note: {note.title}")
+    return Trip(slug=slug, title=note.title, place=place, dates_text=dates_text,
+                start=start, end=end, days=days, cover=None, fingerprint="")
+
+
+def trip_to_dict(trip):
+    return {
+        "slug": trip.slug,
+        "title": trip.title,
+        "place": trip.place,
+        "dates_text": trip.dates_text,
+        "start": trip.start.isoformat() if trip.start else None,
+        "end": trip.end.isoformat() if trip.end else None,
+        "days": trip.days,
+        "cover": trip.cover,
+        "fingerprint": trip.fingerprint,
+    }
+
+
+def _parse_date(value):
+    return date.fromisoformat(value) if value else None
+
+
+def load_manifest(path):
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        trips = {}
+        for item in data.get("trips", []):
+            trips[item["slug"]] = Trip(
+                slug=item["slug"], title=item["title"], place=item["place"],
+                dates_text=item["dates_text"],
+                start=_parse_date(item.get("start")),
+                end=_parse_date(item.get("end")),
+                days=item.get("days"), cover=item.get("cover"),
+                fingerprint=item["fingerprint"])
+        return trips
+    except (ValueError, KeyError, TypeError) as e:
+        raise BuildError(f"malformed manifest {path}: {e}")
+
+
+@dataclass
+class BuildReport:
+    rebuilt: list[str] = field(default_factory=list)
+    unchanged: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+
+
+def _write_atomic(path, text):
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def _write_json(path, obj):
+    _write_atomic(path, json.dumps(obj, ensure_ascii=False, indent=2,
+                                   sort_keys=True) + "\n")
+
+
+def _scan(root, explicit):
+    if explicit:
+        return list(explicit)
+    return sorted((root / "notes").glob("*.enex"))
+
+
+def _collect_trips(files):
+    trips = {}
+    for path in files:
+        data = path.read_bytes()
+        fingerprint = hashlib.sha256(data).hexdigest()
+        for note in parse_enex(data):
+            trip = trip_from_note(note)
+            if trip is None:
+                continue
+            if trip.slug in trips:
+                raise BuildError(
+                    f"duplicate slug '{trip.slug}': "
+                    f"{trips[trip.slug].title} / {note.title}")
+            trip.fingerprint = fingerprint
+            trip.note = note
+            trips[trip.slug] = trip
+    return trips
+
+
+def _render_trip(root, trip):
+    converted = convert_body(trip.note.enml, {r.md5: r for r in trip.note.resources},
+                             "images/")
+    guide, tally = split_tally(converted.html)
+    tally_html = style_tally(tally) if tally is not None else None
+    trip.cover = f"images/{converted.first_image}" if converted.first_image else None
+    return converted.files, render_trip_page(trip, guide, tally_html)
+
+
+def _stage(root, trips):
+    tmp = Path(tempfile.mkdtemp(prefix=".build-tmp-", dir=root))
+    try:
+        for slug, trip in trips.items():
+            files, page = _render_trip(root, trip)
+            d = tmp / slug
+            (d / "images").mkdir(parents=True)
+            for name, data in files:
+                (d / "images" / name).write_bytes(data)
+            (d / "index.html").write_text(page, encoding="utf-8", newline="\n")
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    return tmp
+
+
+def build(root, explicit=None):
+    root = Path(root)
+    files = _scan(root, explicit)
+    trips = _collect_trips(files)
+    manifest = load_manifest(root / "site.json")
+    report = BuildReport()
+
+    to_build = {}
+    for slug, trip in trips.items():
+        old = manifest.get(slug)
+        if (old is None or old.fingerprint != trip.fingerprint
+                or not (root / slug).is_dir()):
+            to_build[slug] = trip
+            report.rebuilt.append(slug)
+        else:
+            trip.cover = old.cover
+            report.unchanged.append(slug)
+
+    tmp = _stage(root, to_build)
+    try:
+        for slug in to_build:
+            shutil.rmtree(root / slug, ignore_errors=True)
+            shutil.move(str(tmp / slug), str(root / slug))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if explicit:
+        for slug in sorted(report.rebuilt):
+            print(f"rebuilt {slug}")
+        return report
+
+    for slug in sorted(manifest):
+        if slug not in trips:
+            shutil.rmtree(root / slug, ignore_errors=True)
+            report.removed.append(slug)
+
+    (root / "assets").mkdir(exist_ok=True)
+    _write_atomic(root / "assets" / "site.css", SITE_CSS)
+    _write_json(root / "site.json",
+                {"version": 1,
+                 "trips": [trip_to_dict(trips[s]) for s in sorted(trips)]})
+    _write_atomic(root / "index.html", render_index(list(trips.values())))
+
+    for slug in sorted(report.rebuilt):
+        print(f"rebuilt {slug}")
+    for slug in sorted(report.unchanged):
+        print(f"unchanged {slug}")
+    for slug in sorted(report.removed):
+        print(f"removed {slug}")
+    return report
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    root = Path(__file__).resolve().parent.parent
+    try:
+        if args:
+            build(root, explicit=[Path(a) for a in args])
+        else:
+            build(root)
+    except BuildError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

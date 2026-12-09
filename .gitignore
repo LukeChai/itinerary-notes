@@ -1,0 +1,6 @@
+samples/
+cred.json
+__pycache__/
+*.pyc
+.claude/settings.local.json
+.build-tmp-*/.superpowers/

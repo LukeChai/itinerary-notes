@@ -1,5 +1,68 @@
+import base64
+import hashlib
+import html
 import re
+from dataclasses import dataclass, field
 from datetime import date
+
+
+class BuildError(Exception):
+    pass
+
+
+@dataclass
+class Resource:
+    mime: str
+    data: bytes
+    md5: str
+
+
+@dataclass
+class Note:
+    title: str
+    enml: str
+    resources: list[Resource] = field(default_factory=list)
+
+
+MIME_EXT = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+}
+
+
+def ext_for(mime):
+    return MIME_EXT.get(mime, "bin")
+
+
+def parse_enex(data):
+    text = data.decode("utf-8-sig")
+    notes = []
+    for block in re.findall(r"<note>(.*?)</note>", text, re.S):
+        tm = re.search(r"<title>(.*?)</title>", block, re.S)
+        if not tm:
+            raise BuildError("note without title")
+        title = html.unescape(tm.group(1))
+        cm = re.search(r"<content>(.*?)</content>", block, re.S)
+        if not cm:
+            raise BuildError(f"note without content: {title}")
+        content = cm.group(1)
+        if "<![CDATA[" in content:
+            content = content.split("<![CDATA[", 1)[1].rsplit("]]>", 1)[0]
+        enml = html.unescape(content)
+        resources = []
+        for rblock in re.findall(r"<resource>(.*?)</resource>", block, re.S):
+            mm = re.search(r"<mime>(.*?)</mime>", rblock, re.S)
+            dm = re.search(r"<data[^>]*>(.*?)</data>", rblock, re.S)
+            if not mm or not dm:
+                raise BuildError(f"resource without mime or data: {title}")
+            raw = base64.b64decode(re.sub(r"\s+", "", dm.group(1)))
+            resources.append(
+                Resource(mm.group(1).strip(), raw, hashlib.md5(raw).hexdigest()))
+        notes.append(Note(title, enml, resources))
+    return notes
 
 _TITLE_RE = re.compile(r"^Itinerary&Tally\((.*)\)\s*$")
 _DATE = r"(\d{4})[./](\d{1,2})[./](\d{1,2})"

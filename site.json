@@ -1,0 +1,16 @@
+{
+  "trips": [
+    {
+      "cover": "images/01.jpg",
+      "dates_text": "2017/4/29-2017/5/15",
+      "days": 18,
+      "end": "2017-05-15",
+      "fingerprint": "5277d5fb2387477f2cdfa2f27e636edc15c51318e385d1b790d08507e265ce1a",
+      "place": "Italy/Switzerland/Czech Republic",
+      "slug": "italy-switzerland-czech-republic",
+      "start": "2017-04-29",
+      "title": "Itinerary&Tally(Italy/Switzerland/Czech Republic, 2017/4/29-2017/5/15)"
+    }
+  ],
+  "version": 1
+}

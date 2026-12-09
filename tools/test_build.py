@@ -200,5 +200,47 @@ class TestTally(unittest.TestCase):
         self.assertIn('<span class="money">€40</span>', out)
 
 
+def trip(slug, place="Place", start=None, end=None, days=None, cover=None,
+         dates_text="raw", fingerprint="f"):
+    return build.Trip(slug=slug, title="Itinerary&Tally(%s)" % place,
+                      place=place, dates_text=dates_text, start=start, end=end,
+                      days=days, cover=cover, fingerprint=fingerprint)
+
+
+class TestRender(unittest.TestCase):
+    def test_trip_page_hero_and_links(self):
+        t = trip("italy", place="Italy & Co",
+                 start=date(2017, 4, 29), end=date(2017, 5, 15), days=18)
+        h = build.render_trip_page(t, "<div>g</div>", "<div>t</div>")
+        self.assertIn('href="../assets/site.css"', h)
+        self.assertIn("Italy &amp; Co", h)
+        self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
+        self.assertIn('<div class="note"><div>g</div></div>', h)
+        self.assertIn('class="tally-card"', h)
+        self.assertIn("Expense", h)
+
+    def test_trip_page_without_tally_or_dates(self):
+        h = build.render_trip_page(trip("x", dates_text="2017?"), "<div>g</div>", None)
+        self.assertNotIn('class="tally-card"', h)
+        self.assertIn("2017?", h)
+
+    def test_index_order(self):
+        a = trip("a", start=date(2020, 1, 1), end=date(2020, 2, 1))
+        b = trip("b", start=date(2021, 1, 1), end=date(2021, 2, 1))
+        c = trip("c", place="Zed", dates_text="unknown")
+        d = trip("d", place="Alpha", dates_text="unknown")
+        self.assertEqual([t.slug for t in build.index_order([c, a, d, b])],
+                         ["b", "a", "d", "c"])
+
+    def test_index_cards_and_empty(self):
+        t = trip("italy", place="Italy", start=date(2017, 4, 29),
+                 end=date(2017, 5, 15), days=18, cover="images/01.jpg")
+        h = build.render_index([t])
+        self.assertIn('href="italy/index.html"', h)
+        self.assertIn('src="italy/images/01.jpg"', h)
+        self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
+        self.assertIn("还没有行程", build.render_index([]))
+
+
 if __name__ == "__main__":
     unittest.main()

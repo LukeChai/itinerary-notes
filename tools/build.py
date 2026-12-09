@@ -196,3 +196,127 @@ def style_tally(html_text):
     parts = [p if p.startswith("<") else _MONEY_RE.sub(
         lambda m: f'<span class="money">{m.group(0)}</span>', p) for p in parts]
     return "".join(parts)
+
+
+@dataclass
+class Trip:
+    slug: str
+    title: str
+    place: str
+    dates_text: str
+    start: date | None
+    end: date | None
+    days: int | None
+    cover: str | None
+    fingerprint: str
+
+
+SITE_CSS = """\
+:root{--ink:#1d2126;--muted:#6b7280;--accent:#3697B3;--bg:#f6f4ef;--card:#fff;--line:#e6e1d8;--money:#e03c1c}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:16px/1.75 -apple-system,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:760px;margin:0 auto;padding:0 4px 64px}
+header.hero{background:#fff;border-bottom:1px solid var(--line);padding:28px 20px 22px;margin-bottom:8px}
+.hero-inner{max-width:760px;margin:0 auto}
+h1{font-size:22px;line-height:1.35;margin:0 0 6px;letter-spacing:.01em}
+.meta{color:var(--muted);font-size:13px}
+.back{color:var(--muted);text-decoration:none;font-size:13px}
+.note{background:var(--card);margin:14px 0;padding:20px 18px;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.note div{margin:0 0 2px;word-break:break-word}
+.note b{font-weight:700}
+.note a{color:var(--accent);word-break:break-all}
+.h-city{font-size:20px;font-weight:700;color:var(--accent);margin:26px 0 8px!important;
+ padding-top:16px;border-top:2px solid var(--line)}
+.h-spot{font-size:17px;font-weight:700;margin:20px 0 6px!important}
+.h-tip{font-size:15px;font-weight:600;color:#8a6d3b;background:#fbf6e9;border-left:3px solid #e0c879;
+ padding:8px 10px;border-radius:6px;margin:12px 0!important}
+img.note-img{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;margin:14px 0;
+ box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.file-link{display:inline-block;margin:10px 0}
+.section-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:24px 8px 8px}
+.tally-card{background:#fff;border-radius:14px;padding:22px 18px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sec-title{font-size:19px;font-weight:700;margin:0 0 14px}
+.subtotal{font-weight:700;color:#374151;background:#f2f4f6;border-radius:8px;padding:6px 10px;margin:10px 0!important}
+.total-row{font-size:17px;font-weight:600;margin-top:12px!important}
+.money{color:var(--money)}
+.index-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.trip-card{display:block;background:var(--card);border-radius:14px;overflow:hidden;text-decoration:none;
+ color:inherit;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.trip-card img{display:block;width:100%;height:180px;object-fit:cover}
+.trip-card .body{padding:14px 18px}
+.trip-card .t{font-size:17px;font-weight:700;margin:0 0 4px}
+.trip-card .m{color:var(--muted);font-size:13px}
+.empty{color:var(--muted)}
+@media(min-width:720px){.note{padding:28px 32px}header.hero{padding:40px 20px 28px}h1{font-size:26px}
+ .index-grid{grid-template-columns:1fr 1fr}}
+@media(min-width:960px){.wrap{max-width:1080px;padding:0 16px 80px}.hero-inner{max-width:1080px}
+ .note{padding:32px 40px}header.hero{padding:40px 20px 30px}h1{font-size:28px}
+ img.note-img{max-width:860px;margin-left:auto;margin-right:auto}
+ .tally-card{padding:28px 32px}.index-grid{grid-template-columns:1fr 1fr 1fr}}
+"""
+
+
+def display_dates(trip):
+    text = format_dates(trip.start, trip.end, trip.dates_text)
+    if trip.days is not None:
+        text += f" · {trip.days} 天"
+    return text
+
+
+def index_order(trips):
+    def key(t):
+        if t.end is not None:
+            return (0, -t.end.toordinal(), "")
+        return (1, 0, t.place.lower())
+    return sorted(trips, key=key)
+
+
+def render_trip_page(trip, guide_html, tally_html):
+    place = html.escape(trip.place)
+    meta = display_dates(trip)
+    meta_html = f'<div class="meta">{html.escape(meta)}</div>' if meta else ""
+    tally = ""
+    if tally_html is not None:
+        tally = ('<div class="section-label">Expense</div>'
+                 '<div class="tally-card"><h2 class="sec-title">Tally 帳目</h2>'
+                 + tally_html + "</div>")
+    return (
+        '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{place}</title>"
+        '<link rel="stylesheet" href="../assets/site.css"></head><body>'
+        '<header class="hero"><div class="hero-inner">'
+        '<a class="back" href="../index.html">← 全部行程</a>'
+        f"<h1>{place}</h1>{meta_html}</div></header>"
+        f'<div class="wrap"><div class="note">{guide_html}</div>'
+        + tally +
+        "</div></body></html>")
+
+
+def render_index(trips):
+    ordered = index_order(trips)
+    cards = []
+    for t in ordered:
+        slug = html.escape(t.slug)
+        img = ""
+        if t.cover:
+            img = f'<img src="{slug}/{html.escape(t.cover)}" loading="lazy" alt="">'
+        cards.append(
+            f'<a class="trip-card" href="{slug}/index.html">{img}'
+            f'<div class="body"><p class="t">{html.escape(t.place)}</p>'
+            f'<div class="m">{html.escape(display_dates(t))}</div></div></a>')
+    if cards:
+        body = '<div class="wrap"><div class="index-grid">' + "".join(cards) + "</div></div>"
+    else:
+        body = '<div class="wrap"><p class="empty">还没有行程</p></div>'
+    return (
+        '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        "<title>旅行攻略</title>"
+        '<link rel="stylesheet" href="assets/site.css"></head><body>'
+        '<header class="hero"><div class="hero-inner"><h1>旅行攻略</h1>'
+        f'<div class="meta">{len(ordered)} 篇</div></div></header>'
+        + body + "</body></html>")

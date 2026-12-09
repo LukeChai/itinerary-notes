@@ -161,5 +161,44 @@ class TestConvert(unittest.TestCase):
         self.assertIn("<div>plain</div>", h)
 
 
+class TestTally(unittest.TestCase):
+    HEAD = '<div><b><span style="font-size: 18px;">Tally</span></b></div>'
+
+    def test_split_and_missing(self):
+        guide, tally = build.split_tally("<en-note><div>g</div>%s<div>t</div></en-note>" % self.HEAD)
+        self.assertIn("<div>g</div>", guide)
+        self.assertNotIn("Tally", guide)
+        self.assertIn("<div>t</div>", tally)
+        _, none = build.split_tally("<en-note><div>g</div></en-note>")
+        self.assertIsNone(none)
+
+    def test_patterns_not_amounts(self):
+        t = ('<div><b>Sub-Total: 123</b></div>'
+             '<div><b>Sub-Total: 999</b></div>'
+             '<div>Total: <b><span style="color:#ff2600;">USD 43526</span></b></div>'
+             '<div>Payment from LCC: <b>¥14210.93</b></div>'
+             '<div>Tax €4</div>')
+        out = build.style_tally(t)
+        self.assertEqual(out.count('class="subtotal"'), 2)
+        self.assertEqual(out.count('class="total-row"'), 2)
+        self.assertIn('<span class="money">¥14210.93</span>', out)
+        self.assertIn('<span class="money">€4</span>', out)
+        self.assertIn('<span class="money">USD 43526</span>', out)
+
+    def test_currency_agnostic_and_no_hardcoded_total(self):
+        out = build.style_tally('<div>Total: CHF 1,000.50</div>')
+        self.assertIn('class="total-row"', out)
+        self.assertIn('<span class="money">CHF 1,000.50</span>', out)
+
+    def test_suffix_currency_kc(self):
+        out = build.style_tally('<div>Museum Kč375</div><div>Hotel Kč 1,200.50</div>')
+        self.assertIn('<span class="money">Kč375</span>', out)
+        self.assertIn('<span class="money">Kč 1,200.50</span>', out)
+
+    def test_currency_split_from_amount_by_span(self):
+        out = build.style_tally('<div><span style="color:rgb(38, 38, 38);">€</span>40</div>')
+        self.assertIn('<span class="money">€40</span>', out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -162,3 +162,37 @@ def convert_body(enml, resources_by_md5, prefix):
 
     s = _DIV_RE.sub(heading, s)
     return Converted(s, files, first_image)
+
+
+_TALLY_HEAD_RE = re.compile(
+    r'<div><b><span style="font-size:\s*18px;">Tally</span></b></div>')
+_MONEY_RE = re.compile(
+    r"(?:(?:CHF|NT\$|HK\$|USD|Kč|[¥$€£₩])\s?[\d][\d,]*(?:\.\d+)?"
+    r"|[\d][\d,]*(?:\.\d+)?\s?Kč)")
+
+
+def split_tally(enml):
+    m = _TALLY_HEAD_RE.search(enml)
+    if not m:
+        return enml, None
+    return enml[:m.start()], enml[m.end():]
+
+
+def style_tally(html_text):
+    s = re.sub(r"<span\b[^>]*>", "", html_text).replace("</span>", "")
+
+    def row(m):
+        text = _TAG_RE.sub("", m.group(1)).lstrip()
+        if text.startswith("Sub-Total"):
+            cls = "subtotal"
+        elif text.startswith("Total") or text.startswith("Payment from "):
+            cls = "total-row"
+        else:
+            return m.group(0)
+        return f'<div class="{cls}">{m.group(1)}</div>'
+
+    s = _DIV_RE.sub(row, s)
+    parts = re.split(r"(<[^>]+>)", s)
+    parts = [p if p.startswith("<") else _MONEY_RE.sub(
+        lambda m: f'<span class="money">{m.group(0)}</span>', p) for p in parts]
+    return "".join(parts)

@@ -92,5 +92,74 @@ class TestEnex(unittest.TestCase):
         self.assertEqual([n.title for n in build.parse_enex(xml)], ["A", "B"])
 
 
+class TestConvert(unittest.TestCase):
+    def setUp(self):
+        self.data = b"img-bytes"
+        self.res = build.Resource("image/jpeg", self.data,
+                                  hashlib.md5(self.data).hexdigest())
+        self.table = {self.res.md5: self.res}
+
+    def test_media_becomes_numbered_img(self):
+        enml = '<en-note><div>a</div><en-media type="image/jpeg" hash="%s"/></en-note>' % self.res.md5
+        c = build.convert_body(enml, self.table, "images/")
+        self.assertIn('<img class="note-img" src="images/01.jpg" loading="lazy" alt="">', c.html)
+        self.assertEqual(c.files, [("01.jpg", self.data)])
+        self.assertEqual(c.first_image, "01.jpg")
+        self.assertNotIn("<en-media", c.html)
+
+    def test_duplicate_media_gets_two_files(self):
+        tag = '<en-media type="image/jpeg" hash="%s"/>' % self.res.md5
+        c = build.convert_body("<en-note>%s%s</en-note>" % (tag, tag),
+                               self.table, "images/")
+        self.assertEqual([f for f, _ in c.files], ["01.jpg", "02.jpg"])
+
+    def test_unknown_hash_is_fatal(self):
+        enml = '<en-note><en-media type="image/jpeg" hash="deadbeef"/></en-note>'
+        with self.assertRaises(build.BuildError) as cm:
+            build.convert_body(enml, self.table, "images/")
+        self.assertIn("deadbeef", str(cm.exception))
+
+    def test_headings_and_plain_paragraph(self):
+        enml = ("<en-note><div>▲ Rome</div><div>★ Colosseum</div>"
+                "<div>※ carry cash</div><div>♠ stays plain</div></en-note>")
+        h = build.convert_body(enml, {}, "images/").html
+        self.assertIn('<div class="h-city">▲ Rome</div>', h)
+        self.assertIn('<div class="h-spot">★ Colosseum</div>', h)
+        self.assertIn('<div class="h-tip">※ carry cash</div>', h)
+        self.assertNotIn('class="h-', h.split("♠")[1])
+
+    def test_noise_cleanup_and_unknown_tags(self):
+        enml = ('<en-note><div style="color: rgb(38, 38, 38);">x</div>'
+                '<div>Total <DBS>88</DBS> <VISA>ok</VISA></div><br/></en-note>')
+        h = build.convert_body(enml, {}, "images/").html
+        self.assertNotIn("38, 38, 38", h)
+        self.assertIn("<br>", h)
+        self.assertIn("<DBS>88</DBS>", h)
+        self.assertIn("<VISA>ok</VISA>", h)
+
+    def test_non_image_resource_becomes_link(self):
+        pdf = build.Resource("application/pdf", b"%PDF", hashlib.md5(b"%PDF").hexdigest())
+        enml = '<en-note><en-media type="application/pdf" hash="%s"/></en-note>' % pdf.md5
+        c = build.convert_body(enml, {pdf.md5: pdf}, "images/")
+        self.assertIn('<a class="file-link" href="images/01.bin">01.bin</a>', c.html)
+        self.assertEqual(c.files, [("01.bin", b"%PDF")])
+        self.assertIsNone(c.first_image)
+
+    def test_zero_images(self):
+        c = build.convert_body("<en-note><div>plain</div></en-note>", {}, "images/")
+        self.assertEqual(c.files, [])
+        self.assertIsNone(c.first_image)
+
+    def test_preamble_is_stripped(self):
+        enml = ('<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n'
+                '<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">'
+                '<en-note><div>plain</div></en-note>')
+        h = build.convert_body(enml, {}, "images/").html
+        self.assertNotIn("<?xml", h)
+        self.assertNotIn("<!DOCTYPE", h)
+        self.assertNotIn("en-note", h)
+        self.assertIn("<div>plain</div>", h)
+
+
 if __name__ == "__main__":
     unittest.main()

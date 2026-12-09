@@ -105,3 +105,60 @@ def format_dates(start, end, fallback):
     if start is None or end is None:
         return fallback
     return f"{start.year}/{start.month}/{start.day} – {end.year}/{end.month}/{end.day}"
+
+
+@dataclass
+class Converted:
+    html: str
+    files: list[tuple[str, bytes]] = field(default_factory=list)
+    first_image: str | None = None
+
+
+_MEDIA_RE = re.compile(r'<en-media\b[^>]*?hash="([0-9a-fA-F]+)"[^>]*?/?>')
+_DIV_RE = re.compile(r"<div>((?:(?!<div>).)*?)</div>", re.S)
+_TAG_RE = re.compile(r"<[^>]+>")
+_HEAD_CLASS = {"▲": "h-city", "★": "h-spot", "※": "h-tip"}
+
+
+def convert_body(enml, resources_by_md5, prefix):
+    s = enml
+    s = re.sub(r"^\s*<\?xml[^>]*\?>\s*", "", s)
+    s = re.sub(r"^\s*<!DOCTYPE[^>]*>\s*", "", s)
+    s = re.sub(r"^\s*<en-note\b[^>]*>", "", s, count=1)
+    s = re.sub(r"</en-note>\s*$", "", s)
+    s = s.replace("<br/>", "<br>").replace("<br />", "<br>")
+    s = s.replace("color:rgb(38, 38, 38);", "").replace("color: rgb(38, 38, 38);", "")
+
+    files = []
+    first_image = None
+    missing = []
+
+    def media(m):
+        nonlocal first_image
+        h = m.group(1).lower()
+        res = resources_by_md5.get(h)
+        if res is None:
+            missing.append(h)
+            return ""
+        name = f"{len(files) + 1:02d}.{ext_for(res.mime)}"
+        files.append((name, res.data))
+        if res.mime.startswith("image/"):
+            if first_image is None:
+                first_image = name
+            return (f'<img class="note-img" src="{prefix}{name}"'
+                    ' loading="lazy" alt="">')
+        return f'<a class="file-link" href="{prefix}{name}">{name}</a>'
+
+    s = _MEDIA_RE.sub(media, s)
+    if missing:
+        raise BuildError("missing media hash: " + ", ".join(sorted(set(missing))))
+
+    def heading(m):
+        text = html.unescape(_TAG_RE.sub("", m.group(1))).lstrip()
+        cls = _HEAD_CLASS.get(text[:1])
+        if cls is None:
+            return m.group(0)
+        return f'<div class="{cls}">{m.group(1)}</div>'
+
+    s = _DIV_RE.sub(heading, s)
+    return Converted(s, files, first_image)

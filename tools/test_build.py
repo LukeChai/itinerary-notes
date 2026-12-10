@@ -29,14 +29,45 @@ def make_enex(title, enml, resources="", cdata=True, bom=True):
 
 
 class TestHelpers(unittest.TestCase):
-    def test_split_title_uses_last_comma(self):
+    def test_split_title_without_english_name(self):
         t = "Itinerary&Tally(Italy/Switzerland/Czech Republic, 2017/4/29-2017/5/15)"
-        self.assertEqual(
-            build.split_title(t),
-            ("Italy/Switzerland/Czech Republic", "2017/4/29-2017/5/15"))
+        place, name, dates, start, end = build.split_title(t)
+        self.assertEqual(place, "Italy/Switzerland/Czech Republic")
+        self.assertEqual(name, "Italy/Switzerland/Czech Republic")
+        self.assertEqual(dates, "2017/4/29-2017/5/15")
+        self.assertEqual(start, date(2017, 4, 29))
+        self.assertEqual(end, date(2017, 5, 15))
+
+    def test_split_title_with_english_name(self):
+        t = "Itinerary&Tally(九寨沟, Jiuzhaigou, 2023/9/30-2023/10/6)"
+        self.assertEqual(build.split_title(t)[:2], ("九寨沟", "Jiuzhaigou"))
+        t = "Itinerary&Tally(长沙郴州, Changsha-Chenzhou 2023/9/2-2023/9/5)"
+        self.assertEqual(build.split_title(t)[:2], ("长沙郴州", "Changsha-Chenzhou"))
+
+    def test_split_title_date_before_comma_missing(self):
+        t = "Itinerary&Tally(九寨沟 2023/9/30-2023/10/6)"
+        place, name, dates, start, end = build.split_title(t)
+        self.assertEqual((place, name), ("九寨沟", "九寨沟"))
+        self.assertEqual(dates, "2023/9/30-2023/10/6")
+        self.assertEqual(start, date(2023, 9, 30))
+
+    def test_split_title_comma_names_stay_whole(self):
+        t = "Itinerary&Tally(长沙, 郴州, 2023/9/2-2023/9/5)"
+        self.assertEqual(build.split_title(t)[:2], ("长沙, 郴州", "长沙, 郴州"))
 
     def test_split_title_ignores_other_titles(self):
         self.assertIsNone(build.split_title("Shopping list"))
+
+    def test_slug_includes_start_date(self):
+        self.assertEqual(build.trip_slug("Jiuzhaigou", date(2023, 9, 30)),
+                         "jiuzhaigou-2023-09-30")
+        self.assertEqual(build.trip_slug("Changsha-Chenzhou", date(2023, 9, 2)),
+                         "changsha-chenzhou-2023-09-02")
+        self.assertEqual(build.trip_slug("Jiuzhaigou", None), "jiuzhaigou")
+
+    def test_slug_without_ascii_is_fatal(self):
+        with self.assertRaises(build.BuildError):
+            build.trip_slug("九寨沟", date(2023, 9, 30))
 
     def test_slugify(self):
         self.assertEqual(
@@ -283,12 +314,12 @@ class TestBuild(unittest.TestCase):
     def test_incremental_second_run_leaves_page_untouched(self):
         write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
         r1 = build.build(self.root)
-        self.assertEqual(sorted(r1.rebuilt), ["alpha", "beta"])
-        sentinel = self.root / "trips" / "alpha" / "KEEP"
+        self.assertEqual(sorted(r1.rebuilt), ["alpha-2020-01-01", "beta-2020-01-01"])
+        sentinel = self.root / "trips" / "alpha-2020-01-01" / "KEEP"
         sentinel.write_text("x")
         before = (self.root / "site.json").read_bytes()
         r2 = build.build(self.root)
-        self.assertEqual(sorted(r2.unchanged), ["alpha", "beta"])
+        self.assertEqual(sorted(r2.unchanged), ["alpha-2020-01-01", "beta-2020-01-01"])
         self.assertTrue(sentinel.exists())
         self.assertEqual((self.root / "site.json").read_bytes(), before)
 
@@ -297,40 +328,53 @@ class TestBuild(unittest.TestCase):
         build.build(self.root)
         (self.root / "notes" / "a.enex").write_bytes(trip_enex("Alpha", dates="2020/1/1-2020/1/3"))
         r = build.build(self.root)
-        self.assertEqual(r.rebuilt, ["alpha"])
+        self.assertEqual(r.rebuilt, ["alpha-2020-01-01"])
         (self.root / "notes" / "b.enex").unlink()
         r = build.build(self.root)
-        self.assertEqual(r.removed, ["beta"])
-        self.assertFalse((self.root / "trips" / "beta").exists())
-        self.assertNotIn("beta", (self.root / "site.json").read_text(encoding="utf-8"))
+        self.assertEqual(r.removed, ["beta-2020-01-01"])
+        self.assertFalse((self.root / "trips" / "beta-2020-01-01").exists())
+        self.assertNotIn("beta-2020-01-01", (self.root / "site.json").read_text(encoding="utf-8"))
 
     def test_explicit_mode_touches_only_named_note(self):
         write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
         build.build(self.root)
-        (self.root / "trips" / "beta" / "KEEP").write_text("x")
+        (self.root / "trips" / "beta-2020-01-01" / "KEEP").write_text("x")
         manifest = (self.root / "site.json").read_bytes()
         (self.root / "notes" / "a.enex").write_bytes(trip_enex("Alpha", dates="2020/1/1-2020/1/9"))
         build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
-        self.assertTrue((self.root / "trips" / "beta" / "KEEP").exists())
+        self.assertTrue((self.root / "trips" / "beta-2020-01-01" / "KEEP").exists())
         self.assertEqual((self.root / "site.json").read_bytes(), manifest)
-        self.assertIn("2020/1/9", (self.root / "trips" / "alpha" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("2020/1/9", (self.root / "trips" / "alpha-2020-01-01" / "index.html").read_text(encoding="utf-8"))
 
     def test_slug_collisions_are_fatal_before_writing(self):
         (self.root / "notes" / "x.enex").write_bytes(trip_enex("Same Place"))
         (self.root / "notes" / "y.enex").write_bytes(trip_enex("Same Place"))
         with self.assertRaises(build.BuildError):
             build.build(self.root)
-        self.assertFalse((self.root / "trips" / "same-place").exists())
+        self.assertFalse((self.root / "trips" / "same-place-2020-01-01").exists())
 
-    def test_reserved_slug_is_fatal(self):
-        write_notes(self.root, a=trip_enex("assets"))
-        with self.assertRaises(build.BuildError):
+    def test_non_ascii_name_without_english_is_fatal(self):
+        write_notes(self.root, a=trip_enex("九寨沟"))
+        with self.assertRaises(build.BuildError) as cm:
             build.build(self.root)
+        self.assertIn("English name", str(cm.exception))
+
+    def test_chinese_name_with_english_slug_builds(self):
+        data = b"\xff\xd8jpeg-cn"
+        enml = ("<en-note><div>▲ 九寨沟</div><div>TTL 7天</div></en-note>")
+        xml = make_enex("Itinerary&Tally(九寨沟, Jiuzhaigou, 2023/9/30-2023/10/6)",
+                        enml)
+        (self.root / "notes" / "jiu.enex").write_bytes(xml)
+        r = build.build(self.root)
+        self.assertEqual(r.rebuilt, ["jiuzhaigou-2023-09-30"])
+        page = (self.root / "trips" / "jiuzhaigou-2023-09-30" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("九寨沟", page)
+        self.assertNotIn("Jiuzhaigou", page.split("</head>")[1])
 
     def test_missing_hash_aborts_atomically(self):
         write_notes(self.root, a=trip_enex("Alpha"))
         build.build(self.root)
-        sentinel = self.root / "trips" / "alpha" / "KEEP"
+        sentinel = self.root / "trips" / "alpha-2020-01-01" / "KEEP"
         sentinel.write_text("x")
         bad = make_enex("Itinerary&Tally(Bad, 2020/1/1-2020/1/2)",
                         '<en-note><en-media type="image/jpeg" hash="deadbeef"/></en-note>')
@@ -346,16 +390,16 @@ class TestBuild(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             r = build.build(self.root)
-        self.assertEqual(r.rebuilt, ["alpha"])
+        self.assertEqual(r.rebuilt, ["alpha-2020-01-01"])
         self.assertIn("skipped 1", out.getvalue())
 
     def test_explicit_mode_forces_rebuild_of_unchanged_file(self):
         write_notes(self.root, a=trip_enex("Alpha"))
         build.build(self.root)
-        (self.root / "trips" / "alpha" / "KEEP").write_text("x")
+        (self.root / "trips" / "alpha-2020-01-01" / "KEEP").write_text("x")
         r = build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
-        self.assertEqual(r.rebuilt, ["alpha"])
-        self.assertFalse((self.root / "trips" / "alpha" / "KEEP").exists())
+        self.assertEqual(r.rebuilt, ["alpha-2020-01-01"])
+        self.assertFalse((self.root / "trips" / "alpha-2020-01-01" / "KEEP").exists())
 
     def test_missing_notes_dir_is_fatal(self):
         shutil.rmtree(self.root / "notes")

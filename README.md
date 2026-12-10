@@ -9,6 +9,19 @@
 
 1. 在印象笔记里写好行程，标题格式为 `Itinerary&Tally(地点, 起-止日期)`，
    例如 `Itinerary&Tally(Italy/Switzerland/Czech Republic, 2017/4/29-2017/5/15)`。
+
+   中文地点名要能生成英文 URL，就在地点和日期之间再加一个英文名（逗号分隔）；
+   页面上仍显示中文地点：
+
+   ```
+   Itinerary&Tally(九寨沟, Jiuzhaigou, 2023/9/30-2023/10/6)
+   Itinerary&Tally(长沙郴州, Changsha-Chenzhou, 2023/9/2-2023/9/5)
+   ```
+
+   生成的目录是 `trips/<英文名>-<起始日期>/`，如 `trips/jiuzhaigou-2023-09-30/`。
+   同一地点去多次，URL 靠日期区分，不会撞名。
+   标题没有英文名、地点又不是纯英文时，构建会报错并提示补英文名。
+   地点和日期之间漏写逗号（用空格分隔）也能解析。
 2. 导出为 `.enex`，放进仓库的 `notes/` 目录。
 3. 在 Claude Code 里说「帮我新增」/「更新了 xx，帮我重建」（会调用 `travel-guide` skill），
    或手动运行：

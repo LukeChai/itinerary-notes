@@ -76,15 +76,34 @@ _RANGE_RE = re.compile(_DATE + r"\s*[-–—~]\s*" + _DATE)
 _TTL_RE = re.compile(r"TTL\s*(\d+)\s*天")
 
 
+def _is_ascii_name(text):
+    return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]*", text)) \
+        and any(c.isalpha() for c in text)
+
+
 def split_title(title):
     m = _TITLE_RE.match(title.strip())
     if not m:
         return None
     inner = m.group(1)
-    if "," not in inner:
+    rm = _RANGE_RE.search(inner)
+    if rm:
+        names = inner[:rm.start()].rstrip().rstrip(",").strip()
+        dates = inner[rm.start():].strip()
+    else:
+        if "," not in inner:
+            return None
+        names, dates = inner.rsplit(",", 1)
+        names, dates = names.strip(), dates.strip()
+    if not names:
         return None
-    place, dates = inner.rsplit(",", 1)
-    return place.strip(), dates.strip()
+    place, name = names, names
+    if "," in names:
+        head, tail = names.rsplit(",", 1)
+        if head.strip() and _is_ascii_name(tail.strip()):
+            place, name = head.strip(), tail.strip()
+    start, end = parse_date_range(dates) or (None, None)
+    return place, name, dates, start, end
 
 
 def parse_date_range(text):
@@ -100,6 +119,17 @@ def parse_date_range(text):
 
 def slugify(place):
     return re.sub(r"[^a-z0-9]+", "-", place.lower()).strip("-")
+
+
+def trip_slug(name, start):
+    slug = slugify(name)
+    if not slug:
+        raise BuildError(
+            f"cannot derive an ASCII slug from '{name}'; "
+            "add an English name, e.g. (九寨沟, Jiuzhaigou, 2023/9/30-2023/10/6)")
+    if start is not None:
+        slug += f"-{start.isoformat()}"
+    return slug
 
 
 def days_from_body(enml):
@@ -336,16 +366,11 @@ def trip_from_note(note):
     split = split_title(note.title)
     if split is None:
         return None
-    place, dates_text = split
-    start, end = parse_date_range(dates_text) or (None, None)
+    place, name, dates_text, start, end = split
     days = days_from_body(note.enml)
     if days is None and start is not None and end is not None:
         days = (end - start).days + 1
-    slug = slugify(place)
-    if not slug:
-        raise BuildError(f"empty slug for note: {note.title}")
-    if slug in RESERVED:
-        raise BuildError(f"reserved slug '{slug}' for note: {note.title}")
+    slug = trip_slug(name, start)
     return Trip(slug=slug, title=note.title, place=place, dates_text=dates_text,
                 start=start, end=end, days=days, cover=None, fingerprint="")
 

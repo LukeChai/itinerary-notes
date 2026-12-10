@@ -54,6 +54,17 @@
       "slug": "jiuzhaigou-2023-09-30",
       "start": "2023-09-30",
       "title": "Itinerary&Tally(九寨沟, Jiuzhaigou, 2023/9/30-2023/10/6)"
+    },
+    {
+      "cover": "images/01.png",
+      "dates_text": "2022/7/22-2022/7/23",
+      "days": 2,
+      "end": "2022-07-23",
+      "fingerprint": "55acccd2e8af0192b4c7ec4bd617f2f2cb755bb2441132fd3a08924d4f3f5d1a",
+      "place": "平潭",
+      "slug": "pingtan-2022-07-22",
+      "start": "2022-07-22",
+      "title": "Itinerary&Tally(平潭, Pingtan, 2022/7/22-2022/7/23)"
     }
   ],
   "version": 1

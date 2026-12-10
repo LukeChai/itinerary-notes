@@ -4,9 +4,9 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);
  font:16px/1.75 -apple-system,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 a{color:var(--accent)}
-.wrap{max-width:760px;margin:0 auto;padding:0 4px 64px}
+.wrap{width:92%;max-width:1366px;margin:0 auto;padding:0 4px 64px}
 header.hero{background:#fff;border-bottom:1px solid var(--line);padding:28px 20px 22px;margin-bottom:8px}
-.hero-inner{max-width:760px;margin:0 auto}
+.hero-inner{width:92%;max-width:1366px;margin:0 auto}
 h1{font-size:22px;line-height:1.35;margin:0 0 6px;letter-spacing:.01em}
 .meta{color:var(--muted);font-size:13px}
 .back{color:var(--muted);text-decoration:none;font-size:13px}
@@ -43,7 +43,7 @@ img.note-img{display:inline-block;vertical-align:top;max-width:100%;height:auto;
 .empty{color:var(--muted)}
 @media(min-width:720px){.note{padding:28px 32px}header.hero{padding:40px 20px 28px}h1{font-size:26px}
  .index-grid{grid-template-columns:1fr 1fr}}
-@media(min-width:960px){.wrap{max-width:1080px;padding:0 16px 80px}.hero-inner{max-width:1080px}
+@media(min-width:960px){.wrap{padding:0 16px 80px}
  .note{padding:32px 40px}header.hero{padding:40px 20px 30px}h1{font-size:28px}
- img.note-img{max-width:860px}
- .tally-card{padding:28px 32px}.index-grid{grid-template-columns:1fr 1fr 1fr}}
+ .tally-card{padding:28px 32px}img.note-img{max-width:960px}
+ .index-grid{grid-template-columns:1fr 1fr 1fr}}

@@ -56,6 +56,17 @@
       "title": "Itinerary&Tally(HK, China, 2014/5/23-2014/5/26)"
     },
     {
+      "cover": "images/01.png",
+      "dates_text": "20240920-20241008",
+      "days": 19,
+      "end": "2024-10-08",
+      "fingerprint": "cd3080a29f5887de11a2a09552248a98316a75b1c5c4c8ab9d78ed84d36999e6",
+      "place": "France",
+      "slug": "france-2024-09-20",
+      "start": "2024-09-20",
+      "title": "Itinerary&Tally(France, 20240920-20241008)"
+    },
+    {
       "cover": "images/04.png",
       "dates_text": "2022/10/1-2022/10/6",
       "days": 6,
@@ -219,6 +230,17 @@
       "slug": "qinghai-2021-05-31",
       "start": "2021-05-31",
       "title": "Itinerary&Tally(Qinghai, 2021/5/31-2021/6/8)"
+    },
+    {
+      "cover": "images/02.png",
+      "dates_text": "20231221-20240102",
+      "days": 13,
+      "end": "2024-01-02",
+      "fingerprint": "84755ebefbd18e9e9c85043008761a590c626656fb624ad9b559bb4259eab0fd",
+      "place": "Russia",
+      "slug": "russia-2023-12-21",
+      "start": "2023-12-21",
+      "title": "Itinerary&Tally(Russia, 20231221-20240102)"
     },
     {
       "cover": null,

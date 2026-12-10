@@ -10,6 +10,8 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from urllib.request import urlopen
 
 
 class BuildError(Exception):
@@ -38,9 +40,22 @@ MIME_EXT = {
     "image/webp": "webp",
 }
 
+EXT_MIME = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
+
 
 def ext_for(mime):
     return MIME_EXT.get(mime, "bin")
+
+
+def mime_for_name(name):
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    return EXT_MIME.get(ext, "application/octet-stream")
 
 
 def parse_enex(data):
@@ -70,9 +85,156 @@ def parse_enex(data):
         notes.append(Note(title, enml, resources))
     return notes
 
+
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
+_ATTR_RE = re.compile(r"""\b([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*"([^"]*)\"""")
+_SRC_RE = re.compile(r"""\bsrc\s*=\s*"[^"]*\"""", re.I)
+
+
+def _attr(tag, name):
+    for m in _ATTR_RE.finditer(tag):
+        if m.group(1).lower() == name:
+            return m.group(2)
+    return None
+
+
+def _replace_src(tag, value):
+    quoted = html.escape(value, quote=True)
+    if _SRC_RE.search(tag):
+        return _SRC_RE.sub(f'src="{quoted}"', tag, count=1)
+    return re.sub(r"<img\b", f'<img src="{quoted}"', tag, count=1, flags=re.I)
+
+
+def decode_data_uri(uri):
+    head, _, payload = uri.partition(",")
+    meta = head[len("data:"):]
+    mime = meta.split(";", 1)[0] or "image/png"
+    if ";base64" in meta:
+        data = base64.b64decode(re.sub(r"\s+", "", payload))
+    else:
+        data = unquote(payload).encode("latin-1")
+    return data, ext_for(mime)
+
+
+def fetch_remote_image(url, fetch):
+    with fetch(url, timeout=30) as resp:
+        data = resp.read()
+        ctype = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
+    return data, ext_for(ctype)
+
+
+def remote_filename(url, ext):
+    base = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+    base = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-") or "image"
+    if "." not in base:
+        base = f"{base}.{ext}"
+    return base
+
+
+def _unique_name(name, taken):
+    if name not in taken:
+        return name
+    stem, dot, ext = name.rpartition(".")
+    for i in range(2, 10000):
+        cand = f"{stem}-{i}.{ext}" if dot else f"{name}-{i}"
+        if cand not in taken:
+            return cand
+    raise BuildError(f"cannot find a free name for {name}")
+
+
+def load_html_note(path, fetch=urlopen):
+    """Normalize an Evernote HTML export in place and read it as a Note.
+
+    Image srcs are rewritten to the note's companion folder so the exported
+    file opens correctly on its own; remote images are downloaded once and
+    stored there.
+    """
+    text = path.read_text(encoding="utf-8-sig")
+    folder = path.with_suffix("")
+    folder_name = folder.name
+    local = {}
+    if folder.is_dir():
+        for f in folder.iterdir():
+            if f.is_file():
+                local[f.name] = f
+    changed = False
+    referenced = {}
+
+    def resolve(tag):
+        nonlocal changed
+        src = _attr(tag, "src")
+        if src is None:
+            return None
+        src = src.strip()
+        if src.startswith("data:"):
+            data, ext = decode_data_uri(src)
+            fname = _unique_name(f"image.{ext}", local)
+            folder.mkdir(exist_ok=True)
+            (folder / fname).write_bytes(data)
+            local[fname] = folder / fname
+        elif src.startswith(("http://", "https://")):
+            data, ext = fetch_remote_image(src, fetch)
+            fname = remote_filename(src, ext)
+            folder.mkdir(exist_ok=True)
+            if not (folder / fname).exists():
+                (folder / fname).write_bytes(data)
+            local[fname] = folder / fname
+        else:
+            base = unquote(urlsplit(src).path.replace("\\", "/").rsplit("/", 1)[-1])
+            if base not in local:
+                raise BuildError(
+                    f"missing local image '{src}' referenced by {path.name}")
+            fname = base
+        new_src = f"{folder_name}/{fname}"
+        if new_src != src:
+            tag = _replace_src(tag, new_src)
+            changed = True
+        data = local[fname].read_bytes()
+        md5 = hashlib.md5(data).hexdigest()
+        referenced[fname] = (md5, mime_for_name(fname), data)
+        return tag, md5
+
+    def rewrite(m):
+        resolved = resolve(m.group(0))
+        return m.group(0) if resolved is None else resolved[0]
+
+    rewritten = _IMG_TAG_RE.sub(rewrite, text)
+    if changed:
+        path.write_text(rewritten, encoding="utf-8", newline="\n")
+
+    def to_media(m):
+        resolved = resolve(m.group(0))
+        return m.group(0) if resolved is None else f'<en-media hash="{resolved[1]}"/>'
+
+    body = _IMG_TAG_RE.sub(to_media, rewritten)
+
+    bm = re.search(r"<body\b[^>]*>(.*)</body>", body, re.S | re.I)
+    inner = bm.group(1) if bm else body
+    inner = re.sub(r'<a\s+name="[^"]*"\s*/?>\s*', "", inner, flags=re.I)
+
+    resources = []
+    digest = hashlib.sha256()
+    digest.update(body.encode("utf-8"))
+    for fname in sorted(referenced):
+        md5, mime, data = referenced[fname]
+        digest.update(fname.encode("utf-8") + b"\0" + data)
+        resources.append(Resource(mime, data, md5))
+    return Note(path.stem, inner, resources), digest.hexdigest()
+
+
+def load_sources(path, fetch=urlopen):
+    if path.suffix.lower() == ".html":
+        note, fingerprint = load_html_note(path, fetch)
+        return [(note, fingerprint)]
+    data = path.read_bytes()
+    fingerprint = hashlib.sha256(data).hexdigest()
+    return [(note, fingerprint) for note in parse_enex(data)]
+
 _TITLE_RE = re.compile(r"^Itinerary&Tally\((.*)\)\s*$")
 _DATE = r"(\d{4})[./](\d{1,2})[./](\d{1,2})"
 _RANGE_RE = re.compile(_DATE + r"\s*[-–—~]\s*" + _DATE)
+_COMPACT_DATE = r"(\d{4})(\d{2})(\d{2})"
+_COMPACT_RANGE_RE = re.compile(_COMPACT_DATE + r"\s*[-–—~]\s*" + _COMPACT_DATE)
 _TTL_RE = re.compile(r"TTL\s*(\d+)\s*天")
 
 
@@ -86,7 +248,7 @@ def split_title(title):
     if not m:
         return None
     inner = m.group(1)
-    rm = _RANGE_RE.search(inner)
+    rm = _RANGE_RE.search(inner) or _COMPACT_RANGE_RE.search(inner)
     if rm:
         names = inner[:rm.start()].rstrip().rstrip(",").strip()
         dates = inner[rm.start():].strip()
@@ -107,7 +269,7 @@ def split_title(title):
 
 
 def parse_date_range(text):
-    m = _RANGE_RE.search(text)
+    m = _RANGE_RE.search(text) or _COMPACT_RANGE_RE.search(text)
     if not m:
         return None
     try:
@@ -163,7 +325,7 @@ def convert_body(enml, resources_by_md5, prefix):
     s = re.sub(r"^\s*<!DOCTYPE[^>]*>\s*", "", s)
     s = re.sub(r"^\s*<en-note\b[^>]*>", "", s, count=1)
     s = re.sub(r"</en-note>\s*$", "", s)
-    s = s.replace("<br/>", "<br>").replace("<br />", "<br>")
+    s = re.sub(r"<br\s*(?:clear=\"[^\"]*\")?\s*/?>", "<br>", s, flags=re.I)
     s = s.replace("color:rgb(38, 38, 38);", "").replace("color: rgb(38, 38, 38);", "")
 
     files = []
@@ -208,9 +370,9 @@ def convert_body(enml, resources_by_md5, prefix):
 
 
 _TALLY_HEAD_RE = re.compile(
-    r'<div\b[^>]*>\s*(?:<b>\s*)?<span\b[^>]*>\s*Tally\s*</span>\s*(?:</b>\s*)?</div>'
-    r'|<div\b[^>]*>\s*Tally\s*</div>'
-    r'|<h1\b[^>]*>\s*Tally\s*:?\s*</h1>')
+    r'<div\b[^>]*>\s*(?:<b>\s*)?<span\b[^>]*>\s*Tally\s*[:：]?\s*</span>\s*(?:</b>\s*)?</div>'
+    r'|<div\b[^>]*>\s*Tally\s*[:：]?\s*</div>'
+    r'|<h1\b[^>]*>\s*(?:<span\b[^>]*>\s*)?Tally\s*[:：]?\s*(?:</span>\s*)?</h1>')
 _MONEY_RE = re.compile(
     r"(?:(?:CHF|NT\$|HK\$|USD|Kč|[¥$€£₩])\s?[\d][\d,]*(?:\.\d+)?"
     r"|[\d][\d,]*(?:\.\d+)?\s?Kč)")
@@ -456,16 +618,14 @@ def _scan(root, explicit):
     notes_dir = root / "notes"
     if not notes_dir.is_dir():
         raise BuildError("notes/ directory not found")
-    return sorted(notes_dir.glob("*.enex"))
+    return sorted(list(notes_dir.glob("*.enex")) + list(notes_dir.glob("*.html")))
 
 
-def _collect_trips(files):
+def _collect_trips(files, fetch=urlopen):
     trips = {}
     skipped = 0
     for path in files:
-        data = path.read_bytes()
-        fingerprint = hashlib.sha256(data).hexdigest()
-        for note in parse_enex(data):
+        for note, fingerprint in load_sources(path, fetch):
             trip = trip_from_note(note)
             if trip is None:
                 skipped += 1
@@ -505,10 +665,10 @@ def _stage(root, trips):
     return tmp
 
 
-def build(root, explicit=None):
+def build(root, explicit=None, fetch=urlopen):
     root = Path(root)
     files = _scan(root, explicit)
-    trips, skipped = _collect_trips(files)
+    trips, skipped = _collect_trips(files, fetch)
     manifest = load_manifest(root / "site.json")
     report = BuildReport()
 

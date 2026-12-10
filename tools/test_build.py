@@ -85,6 +85,26 @@ class TestHelpers(unittest.TestCase):
         self.assertIsNone(build.parse_date_range("spring sometime"))
         self.assertIsNone(build.parse_date_range("2017/2/30-2017/3/1"))
 
+    def test_parse_date_range_compact(self):
+        expected = (date(2024, 9, 20), date(2024, 10, 8))
+        self.assertEqual(build.parse_date_range("20240920-20241008"), expected)
+
+    def test_split_title_compact_dates_from_filename(self):
+        place, name, dates, start, end = build.split_title(
+            "Itinerary&Tally(France, 20240920-20241008)")
+        self.assertEqual((place, name), ("France", "France"))
+        self.assertEqual(dates, "20240920-20241008")
+        self.assertEqual((start, end), (date(2024, 9, 20), date(2024, 10, 8)))
+
+    def test_compact_dates_with_english_name(self):
+        place, name, _, start, end = build.split_title(
+            "Itinerary&Tally(九寨沟, Jiuzhaigou, 20230930-20231006)")
+        self.assertEqual((place, name), ("九寨沟", "Jiuzhaigou"))
+        self.assertEqual((start, end), (date(2023, 9, 30), date(2023, 10, 6)))
+
+    def test_parse_date_range_compact_invalid(self):
+        self.assertIsNone(build.parse_date_range("20240230-20240301"))
+
     def test_days_from_body(self):
         self.assertEqual(build.days_from_body("<div>TTL 18天</div>"), 18)
         self.assertIsNone(build.days_from_body("<div>no ttl here</div>"))
@@ -274,6 +294,139 @@ class TestTally(unittest.TestCase):
     def test_currency_split_from_amount_by_span(self):
         out = build.style_tally('<div><span style="color:rgb(38, 38, 38);">€</span>40</div>')
         self.assertIn('<span class="money">€40</span>', out)
+
+    def test_html_export_fullwidth_tally_heading(self):
+        for head in ('<h1>Tally:</h1>',
+                     '<div><span style="font-size: 24px;">Tally：</span></div>',
+                     '<h1><span style="font-size: 24px;">Tally：</span></h1>'):
+            guide, tally = build.split_tally(
+                "<div>g</div>%s<div>Flight: &#65509;100</div>" % head)
+            self.assertIn("<div>g</div>", guide)
+            self.assertNotIn("Tally", guide)
+            self.assertIn("Flight", tally)
+
+
+class TestHtmlExport(unittest.TestCase):
+    NAME = "Itinerary&Tally(France, 20240920-20241008)"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = pathlib.Path(self.tmp.name)
+        self.folder = self.dir / self.NAME
+        self.folder.mkdir()
+        (self.folder / "Image.png").write_bytes(b"\x89PNGpixel")
+        (self.folder / "Snap.PNG").write_bytes(b"\x89PNGsnap")
+        self.path = self.dir / (self.NAME + ".html")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_html(self, body):
+        self.path.write_text(
+            "<html><head><title>Evernote Export</title></head><body>"
+            '<a name="516"/>' + body + "</body></html>", encoding="utf-8")
+
+    def test_title_comes_from_filename_and_images_resolve(self):
+        self.write_html(
+            '<div>▲ Paris</div>'
+            '<img src="YinXiangBiJi.notes_files/Image.png?t=inline" width="494"/>')
+        note, fingerprint = build.load_html_note(self.path, fetch=None)
+        self.assertEqual(note.title, self.NAME)
+        self.assertEqual(len(note.resources), 1)
+        c = build.convert_body(note.enml, {r.md5: r for r in note.resources}, "images/")
+        self.assertEqual(c.files[0], ("01.png", b"\x89PNGpixel"))
+        self.assertNotIn("<img", note.enml.split("en-media")[0])
+        self.assertTrue(fingerprint)
+
+    def test_source_file_is_rewritten_to_real_folder(self):
+        self.write_html(
+            '<img src="YinXiangBiJi.notes_files/Image.png?t=inline">'
+            '<img src="YinXiangBiJi.notes_files/Snap.PNG?t=inline">')
+        build.load_html_note(self.path, fetch=None)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn('src="%s/Image.png"' % self.NAME.replace("&", "&amp;"), text)
+        self.assertIn("Snap.PNG", text)
+        self.assertNotIn("YinXiangBiJi", text)
+
+    def test_rewrite_is_idempotent(self):
+        self.write_html('<img src="YinXiangBiJi.notes_files/Image.png?t=inline">')
+        _, fp1 = build.load_html_note(self.path, fetch=None)
+        before = self.path.read_bytes()
+        _, fp2 = build.load_html_note(self.path, fetch=None)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(fp1, fp2)
+
+    def test_remote_image_is_downloaded_once(self):
+        payload = b"\x89PNGremote"
+        calls = []
+
+        class FakeResp:
+            headers = {"Content-Type": "image/png"}
+
+            def read(self_inner):
+                return payload
+
+            def __enter__(self_inner):
+                return self_inner
+
+            def __exit__(self_inner, *a):
+                return False
+
+        def fake_fetch(url, timeout=30):
+            calls.append(url)
+            return FakeResp()
+
+        url = "https://public.www.evernote.com/resources/s89/abc123"
+        self.write_html('<img src="%s">' % url)
+        note, _ = build.load_html_note(self.path, fetch=fake_fetch)
+        self.assertEqual(calls, [url])
+        self.assertEqual(len(note.resources), 1)
+        self.assertEqual(note.resources[0].data, payload)
+        self.assertEqual(note.resources[0].mime, "image/png")
+        self.assertTrue((self.folder / "abc123.png").exists())
+
+        note2, _ = build.load_html_note(self.path, fetch=fake_fetch)
+        self.assertEqual(calls, [url])
+        self.assertEqual(note2.resources[0].data, payload)
+
+    def test_missing_local_image_is_fatal(self):
+        self.write_html('<img src="YinXiangBiJi.notes_files/Gone.png">')
+        with self.assertRaises(build.BuildError) as cm:
+            build.load_html_note(self.path, fetch=None)
+        self.assertIn("Gone.png", str(cm.exception))
+
+    def test_data_uri_is_extracted(self):
+        import base64 as b64
+        payload = b"\x89PNGinline"
+        uri = "data:image/png;base64," + b64.b64encode(payload).decode()
+        self.write_html('<img src="%s">' % uri)
+        note, _ = build.load_html_note(self.path, fetch=None)
+        self.assertEqual(note.resources[0].data, payload)
+
+    def test_html_br_and_body_scaffolding_cleanup(self):
+        self.write_html('<div>a<br clear="none"/></div>'
+                        '<img src="YinXiangBiJi.notes_files/Image.png">')
+        note, _ = build.load_html_note(self.path, fetch=None)
+        c = build.convert_body(note.enml, {r.md5: r for r in note.resources}, "images/")
+        self.assertNotIn("<html", c.html)
+        self.assertNotIn("<body", c.html)
+        self.assertNotIn("Evernote Export", c.html)
+        self.assertIn("<br>", c.html)
+        self.assertIn('<img class="note-img" src="images/01.png"', c.html)
+
+    def test_build_scans_html_and_enex_together(self):
+        notes = self.dir / "notes"
+        notes.mkdir()
+        self.write_html('<div>▲ Paris</div>'
+                        '<img src="YinXiangBiJi.notes_files/Image.png">')
+        shutil.move(str(self.path), notes / self.path.name)
+        shutil.move(str(self.folder), notes / self.folder.name)
+        (notes / "b.enex").write_bytes(trip_enex("Beta"))
+        r = build.build(self.dir, fetch=None)
+        self.assertEqual(sorted(r.rebuilt),
+                         ["beta-2020-01-01", "france-2024-09-20"])
+        page = (self.dir / "trips" / "france-2024-09-20" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("2024/9/20 – 2024/10/8", page)
 
 
 def trip(slug, place="Place", start=None, end=None, days=None, cover=None,

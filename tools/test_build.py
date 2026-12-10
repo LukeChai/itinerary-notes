@@ -208,7 +208,15 @@ class TestTally(unittest.TestCase):
         _, none = build.split_tally("<en-note><div>g</div></en-note>")
         self.assertIsNone(none)
 
-    def test_patterns_not_amounts(self):
+    def test_h1_tally_heading(self):
+        head = '<h1 style="text-align:start;">Tally:</h1>'
+        guide, tally = build.split_tally(
+            "<en-note><div>g</div>%s<div>Total: <b>¥1</b></div></en-note>" % head)
+        self.assertIn("<div>g</div>", guide)
+        self.assertNotIn("Tally", guide)
+        self.assertIn("<div>Total", tally)
+
+    def test_money_is_styled(self):
         t = ('<div><b>Sub-Total: 123</b></div>'
              '<div><b>Sub-Total: 999</b></div>'
              '<div>Total: <b><span style="color:#ff2600;">USD 43526</span></b></div>'
@@ -241,6 +249,12 @@ def trip(slug, place="Place", start=None, end=None, days=None, cover=None,
     return build.Trip(slug=slug, title="Itinerary&Tally(%s)" % place,
                       place=place, dates_text=dates_text, start=start, end=end,
                       days=days, cover=cover, fingerprint=fingerprint)
+
+
+class TestCss(unittest.TestCase):
+    def test_tables_are_styled(self):
+        for rule in (".note table{", ".note td,.note th{"):
+            self.assertIn(rule, build.SITE_CSS)
 
 
 class TestRender(unittest.TestCase):

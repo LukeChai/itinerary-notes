@@ -2,6 +2,17 @@
   "trips": [
     {
       "cover": "images/01.png",
+      "dates_text": "2023/2/1-2023/2/5",
+      "days": 5,
+      "end": "2023-02-05",
+      "fingerprint": "2c1be65bb7aaa3fee2fb56a25a9766cc21bd71c988f4336c5edc7b3bd21a54eb",
+      "place": "长白山",
+      "slug": "changbaishan-2023-02-01",
+      "start": "2023-02-01",
+      "title": "Itinerary&Tally(长白山, Changbaishan, 2023/2/1-2023/2/5)"
+    },
+    {
+      "cover": "images/01.png",
       "dates_text": "2023/9/2-2023/9/5",
       "days": 4,
       "end": "2023-09-05",

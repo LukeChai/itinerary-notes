@@ -22,6 +22,10 @@ h1{font-size:22px;line-height:1.35;margin:0 0 6px;letter-spacing:.01em}
 img.note-img{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;margin:14px 0;
  box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .file-link{display:inline-block;margin:10px 0}
+.note h1{font-size:19px;color:var(--accent);margin:22px 0 8px}
+.note table{display:block;width:100%!important;overflow-x:auto;border-collapse:collapse;
+ font-size:14px;margin:12px 0;-webkit-overflow-scrolling:touch}
+.note td,.note th{padding:6px 10px;vertical-align:top;border:1px solid var(--line)}
 .section-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:24px 8px 8px}
 .tally-card{background:#fff;border-radius:14px;padding:22px 18px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .sec-title{font-size:19px;font-weight:700;margin:0 0 14px}

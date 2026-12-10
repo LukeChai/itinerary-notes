@@ -45,6 +45,17 @@
       "title": "Itinerary&Tally(长沙郴州, Changsha-Chenzhou, 2023/9/2-2023/9/5)"
     },
     {
+      "cover": null,
+      "dates_text": "2014/5/23-2014/5/26",
+      "days": 4,
+      "end": "2014-05-26",
+      "fingerprint": "1990fa29dd1d33d4dac0354a6b610a9cb197e6b13b897da18f38ac400ae75cdc",
+      "place": "HK",
+      "slug": "china-2014-05-23",
+      "start": "2014-05-23",
+      "title": "Itinerary&Tally(HK, China, 2014/5/23-2014/5/26)"
+    },
+    {
       "cover": "images/04.png",
       "dates_text": "2022/10/1-2022/10/6",
       "days": 6,
@@ -76,6 +87,17 @@
       "slug": "italy-switzerland-czech-republic-2017-04-29",
       "start": "2017-04-29",
       "title": "Itinerary&Tally(Italy/Switzerland/Czech Republic, 2017/4/29-2017/5/15)"
+    },
+    {
+      "cover": "images/03.jpg",
+      "dates_text": "2014/2/21-2014/2/23",
+      "days": 3,
+      "end": "2014-02-23",
+      "fingerprint": "0eb857d99738346532ff47874133f27c63a641013fcc6abcd3bd3d4f2826c013",
+      "place": "Indonisia",
+      "slug": "jakarta-2014-02-21",
+      "start": "2014-02-21",
+      "title": "Itinerary&Tally(Indonisia, Jakarta, 2014/2/21-2014/2/23)"
     },
     {
       "cover": "images/12.png",
@@ -166,6 +188,17 @@
       "title": "Itinerary&Tally(Macau, 2015/12/25-2015/12/28)"
     },
     {
+      "cover": "images/01.png",
+      "dates_text": "2013/03/28-2013/04/01",
+      "days": 5,
+      "end": "2013-04-01",
+      "fingerprint": "3a7998d3d237ff85fcf38cf206546eca252b56aa7eddd55b5036624e1eb292dc",
+      "place": "Malaysia",
+      "slug": "malaysia-2013-03-28",
+      "start": "2013-03-28",
+      "title": "Itinerary&Tally(Malaysia, 2013/03/28-2013/04/01)"
+    },
+    {
       "cover": "images/05.png",
       "dates_text": "2022/7/22-2022/7/23",
       "days": 2,
@@ -189,6 +222,17 @@
     },
     {
       "cover": null,
+      "dates_text": "2012/09/30-2012/10/05",
+      "days": 6,
+      "end": "2012-10-05",
+      "fingerprint": "be86c701ba6b27684400c3cd9ac163cc4816470481e33229a00818cfb7f88391",
+      "place": "Taiwan",
+      "slug": "taiwan-2012-09-30",
+      "start": "2012-09-30",
+      "title": "Itinerary&Tally(Taiwan, 2012/09/30-2012/10/05)"
+    },
+    {
+      "cover": null,
       "dates_text": "2015/4/10-2015/4/19",
       "days": 10,
       "end": "2015-04-19",
@@ -197,6 +241,28 @@
       "slug": "taiwan-2015-04-10",
       "start": "2015-04-10",
       "title": "Itinerary&Tally(Taiwan, 2015/4/10-2015/4/19)"
+    },
+    {
+      "cover": null,
+      "dates_text": "2014/4/13-2014/4/15",
+      "days": 3,
+      "end": "2014-04-15",
+      "fingerprint": "d07ffcfb59e7c8e85508ed38798ed12784bb12d3b583e0cfca27007a4218dc60",
+      "place": "Phuket",
+      "slug": "thailand-2014-04-13",
+      "start": "2014-04-13",
+      "title": "Itinerary&Tally(Phuket, Thailand, 2014/4/13-2014/4/15)"
+    },
+    {
+      "cover": null,
+      "dates_text": "2014/9/19-2014/9/22",
+      "days": 4,
+      "end": "2014-09-22",
+      "fingerprint": "bf56bf8fbdb08e93caffd314a10b95ce4348b55089e22c3aa76cff72b28b7ddb",
+      "place": "Krabi",
+      "slug": "thailand-2014-09-19",
+      "start": "2014-09-19",
+      "title": "Itinerary&Tally(Krabi, Thailand, 2014/9/19-2014/9/22)"
     }
   ],
   "version": 1

@@ -154,6 +154,7 @@ _MEDIA_RE = re.compile(r'<en-media\b[^>]*?hash="([0-9a-fA-F]+)"[^>]*?/?>')
 _DIV_RE = re.compile(r"<div\b[^>]*>((?:(?!<div\b).)*?)</div>", re.S)
 _TAG_RE = re.compile(r"<[^>]+>")
 _HEAD_CLASS = {"▲": "h-city", "★": "h-spot", "※": "h-tip"}
+_IMG_ROW_RE = re.compile(r"((?:<img class=\"note-img\"[^>]*>\s*)+)")
 
 
 def convert_body(enml, resources_by_md5, prefix):
@@ -201,6 +202,8 @@ def convert_body(enml, resources_by_md5, prefix):
         return f'<div class="{cls}">{m.group(1)}</div>'
 
     s = _DIV_RE.sub(heading, s)
+    s = _IMG_ROW_RE.sub(
+        lambda m: f'<div class="img-row">{m.group(1)}</div>', s)
     return Converted(s, files, cover_image)
 
 
@@ -276,8 +279,9 @@ h1{font-size:22px;line-height:1.35;margin:0 0 6px;letter-spacing:.01em}
 .h-spot{font-size:17px;font-weight:700;margin:20px 0 6px!important}
 .h-tip{font-size:15px;font-weight:600;color:#8a6d3b;background:#fbf6e9;border-left:3px solid #e0c879;
  padding:8px 10px;border-radius:6px;margin:12px 0!important}
-img.note-img{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;margin:14px 0;
+img.note-img{display:inline-block;vertical-align:top;max-width:100%;height:auto;border-radius:10px;margin:0 8px 8px 0;
  box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.note .img-row{display:block;margin:10px 0 12px;clear:both}
 .file-link{display:inline-block;margin:10px 0}
 .note h1{font-size:19px;color:var(--accent);margin:22px 0 8px}
 .note table{display:block;width:100%!important;overflow-x:auto;border-collapse:collapse;
@@ -301,7 +305,7 @@ img.note-img{display:block;width:100%;max-width:100%;height:auto;border-radius:1
  .index-grid{grid-template-columns:1fr 1fr}}
 @media(min-width:960px){.wrap{max-width:1080px;padding:0 16px 80px}.hero-inner{max-width:1080px}
  .note{padding:32px 40px}header.hero{padding:40px 20px 30px}h1{font-size:28px}
- img.note-img{max-width:860px;margin-left:auto;margin-right:auto}
+ img.note-img{max-width:860px}
  .tally-card{padding:28px 32px}.index-grid{grid-template-columns:1fr 1fr 1fr}}
 """
 

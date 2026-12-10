@@ -45,6 +45,28 @@
       "title": "Itinerary&Tally(Italy/Switzerland/Czech Republic, 2017/4/29-2017/5/15)"
     },
     {
+      "cover": null,
+      "dates_text": "2019/4/6-2019/4/13",
+      "days": 8,
+      "end": "2019-04-13",
+      "fingerprint": "71038ff1f0d50ed3937b68959a470e6cad737104cf22723c84e83923e276b562",
+      "place": "Japan",
+      "slug": "japan-2019-04-06",
+      "start": "2019-04-06",
+      "title": "Itinerary&Tally(Japan, 2019/4/6-2019/4/13)"
+    },
+    {
+      "cover": "images/01.png",
+      "dates_text": "2019/11/29-2019/12/7",
+      "days": 9,
+      "end": "2019-12-07",
+      "fingerprint": "0e8ac3d437cc8b360c9751414c209c095ae2c5b7e6f22ec349edc3fde1557947",
+      "place": "Japan",
+      "slug": "japan-2019-11-29",
+      "start": "2019-11-29",
+      "title": "Itinerary&Tally(Japan, 2019/11/29-2019/12/7)"
+    },
+    {
       "cover": "images/01.png",
       "dates_text": "2023/9/30-2023/10/6",
       "days": 7,
@@ -65,6 +87,17 @@
       "slug": "pingtan-2022-07-22",
       "start": "2022-07-22",
       "title": "Itinerary&Tally(平潭, Pingtan, 2022/7/22-2022/7/23)"
+    },
+    {
+      "cover": "images/01.png",
+      "dates_text": "2021/5/31-2021/6/8",
+      "days": 9,
+      "end": "2021-06-08",
+      "fingerprint": "fff9748e34219d7948a79cf9dc7cd923ebc7a2427c4fd07e573ac80f2c29d871",
+      "place": "Qinghai",
+      "slug": "qinghai-2021-05-31",
+      "start": "2021-05-31",
+      "title": "Itinerary&Tally(Qinghai, 2021/5/31-2021/6/8)"
     }
   ],
   "version": 1

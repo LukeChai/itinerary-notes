@@ -326,7 +326,7 @@ def render_trip_page(trip, guide_html, tally_html):
         f"<title>{place}</title>"
         '<link rel="stylesheet" href="../../assets/site.css"></head><body>'
         '<header class="hero"><div class="hero-inner">'
-        '<a class="back" href="../index.html">← 全部行程</a>'
+        '<a class="back" href="../../index.html">← 全部行程</a>'
         f"<h1>{place}</h1>{meta_html}</div></header>"
         f'<div class="wrap"><div class="note">{guide_html}</div>'
         + tally +

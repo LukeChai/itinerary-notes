@@ -140,14 +140,26 @@ class TestConvert(unittest.TestCase):
         c = build.convert_body(enml, self.table, "images/")
         self.assertIn('<img class="note-img" src="images/01.jpg" loading="lazy" alt="">', c.html)
         self.assertEqual(c.files, [("01.jpg", self.data)])
-        self.assertEqual(c.first_image, "01.jpg")
+        self.assertEqual(c.cover_image, "01.jpg")
         self.assertNotIn("<en-media", c.html)
 
-    def test_duplicate_media_gets_two_files(self):
+    def test_duplicate_media_shares_one_file(self):
         tag = '<en-media type="image/jpeg" hash="%s"/>' % self.res.md5
         c = build.convert_body("<en-note>%s%s</en-note>" % (tag, tag),
                                self.table, "images/")
-        self.assertEqual([f for f, _ in c.files], ["01.jpg", "02.jpg"])
+        self.assertEqual([f for f, _ in c.files], ["01.jpg"])
+        self.assertEqual(c.html.count('src="images/01.jpg"'), 2)
+
+    def test_cover_is_largest_unique_image(self):
+        small = b"tiny"
+        big = b"x" * 500
+        rs = build.Resource("image/png", small, hashlib.md5(small).hexdigest())
+        rb = build.Resource("image/png", big, hashlib.md5(big).hexdigest())
+        tag = '<en-media type="image/png" hash="%s"/>'
+        c = build.convert_body(
+            "<en-note>" + tag % rs.md5 + (tag % rs.md5) + (tag % rb.md5) + "</en-note>",
+            {rs.md5: rs, rb.md5: rb}, "images/")
+        self.assertEqual(c.cover_image, "02.png")
 
     def test_unknown_hash_is_fatal(self):
         enml = '<en-note><en-media type="image/jpeg" hash="deadbeef"/></en-note>'
@@ -179,12 +191,12 @@ class TestConvert(unittest.TestCase):
         c = build.convert_body(enml, {pdf.md5: pdf}, "images/")
         self.assertIn('<a class="file-link" href="images/01.bin">01.bin</a>', c.html)
         self.assertEqual(c.files, [("01.bin", b"%PDF")])
-        self.assertIsNone(c.first_image)
+        self.assertIsNone(c.cover_image)
 
     def test_zero_images(self):
         c = build.convert_body("<en-note><div>plain</div></en-note>", {}, "images/")
         self.assertEqual(c.files, [])
-        self.assertIsNone(c.first_image)
+        self.assertIsNone(c.cover_image)
 
     def test_preamble_is_stripped(self):
         enml = ('<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n'

@@ -147,7 +147,7 @@ def format_dates(start, end, fallback):
 class Converted:
     html: str
     files: list[tuple[str, bytes]] = field(default_factory=list)
-    first_image: str | None = None
+    cover_image: str | None = None
 
 
 _MEDIA_RE = re.compile(r'<en-media\b[^>]*?hash="([0-9a-fA-F]+)"[^>]*?/?>')
@@ -166,21 +166,24 @@ def convert_body(enml, resources_by_md5, prefix):
     s = s.replace("color:rgb(38, 38, 38);", "").replace("color: rgb(38, 38, 38);", "")
 
     files = []
-    first_image = None
+    names = {}
+    largest = None
     missing = []
 
     def media(m):
-        nonlocal first_image
+        nonlocal largest
         h = m.group(1).lower()
         res = resources_by_md5.get(h)
         if res is None:
             missing.append(h)
             return ""
-        name = f"{len(files) + 1:02d}.{ext_for(res.mime)}"
-        files.append((name, res.data))
+        if h not in names:
+            names[h] = f"{len(files) + 1:02d}.{ext_for(res.mime)}"
+            files.append((names[h], res.data))
+        name = names[h]
         if res.mime.startswith("image/"):
-            if first_image is None:
-                first_image = name
+            if largest is None or len(res.data) > largest[1]:
+                largest = (name, len(res.data))
             return (f'<img class="note-img" src="{prefix}{name}"'
                     ' loading="lazy" alt="">')
         return f'<a class="file-link" href="{prefix}{name}">{name}</a>'
@@ -188,6 +191,7 @@ def convert_body(enml, resources_by_md5, prefix):
     s = _MEDIA_RE.sub(media, s)
     if missing:
         raise BuildError("missing media hash: " + ", ".join(sorted(set(missing))))
+    cover_image = largest[0] if largest else None
 
     def heading(m):
         text = html.unescape(_TAG_RE.sub("", m.group(1))).lstrip()
@@ -197,7 +201,7 @@ def convert_body(enml, resources_by_md5, prefix):
         return f'<div class="{cls}">{m.group(1)}</div>'
 
     s = _DIV_RE.sub(heading, s)
-    return Converted(s, files, first_image)
+    return Converted(s, files, cover_image)
 
 
 _TALLY_HEAD_RE = re.compile(
@@ -477,7 +481,7 @@ def _render_trip(root, trip):
                              "images/")
     guide, tally = split_tally(converted.html)
     tally_html = style_tally(tally) if tally is not None else None
-    trip.cover = f"images/{converted.first_image}" if converted.first_image else None
+    trip.cover = f"images/{converted.cover_image}" if converted.cover_image else None
     return converted.files, render_trip_page(trip, guide, tally_html)
 
 

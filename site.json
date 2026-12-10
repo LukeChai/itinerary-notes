@@ -23,6 +23,17 @@
       "title": "Itinerary&Tally(长沙郴州, Changsha-Chenzhou, 2023/9/2-2023/9/5)"
     },
     {
+      "cover": "images/01.png",
+      "dates_text": "2022/10/1-2022/10/6",
+      "days": 6,
+      "end": "2022-10-06",
+      "fingerprint": "b68da1492cd837d37a2993aa0c5a781f6ad4420343311cd4508ebd7d954adc50",
+      "place": "桂林",
+      "slug": "guilin-2022-10-01",
+      "start": "2022-10-01",
+      "title": "Itinerary&Tally(桂林, Guilin, 2022/10/1-2022/10/6)"
+    },
+    {
       "cover": "images/01.jpg",
       "dates_text": "2017/4/29-2017/5/15",
       "days": 18,

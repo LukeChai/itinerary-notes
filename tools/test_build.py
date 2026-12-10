@@ -1,9 +1,12 @@
 import base64
 import hashlib
 import html
+import io
 import pathlib
+import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import date
 
 from tools import build
@@ -340,8 +343,24 @@ class TestBuild(unittest.TestCase):
     def test_non_matching_titles_are_skipped(self):
         write_notes(self.root, a=trip_enex("Alpha"))
         (self.root / "notes" / "junk.enex").write_bytes(make_enex("Shopping", "<en-note/>"))
-        r = build.build(self.root)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            r = build.build(self.root)
         self.assertEqual(r.rebuilt, ["alpha"])
+        self.assertIn("skipped 1", out.getvalue())
+
+    def test_explicit_mode_forces_rebuild_of_unchanged_file(self):
+        write_notes(self.root, a=trip_enex("Alpha"))
+        build.build(self.root)
+        (self.root / "alpha" / "KEEP").write_text("x")
+        r = build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
+        self.assertEqual(r.rebuilt, ["alpha"])
+        self.assertFalse((self.root / "alpha" / "KEEP").exists())
+
+    def test_missing_notes_dir_is_fatal(self):
+        shutil.rmtree(self.root / "notes")
+        with self.assertRaises(build.BuildError):
+            build.build(self.root)
 
 
 if __name__ == "__main__":

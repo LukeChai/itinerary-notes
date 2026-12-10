@@ -414,17 +414,22 @@ def _write_json(path, obj):
 def _scan(root, explicit):
     if explicit:
         return list(explicit)
-    return sorted((root / "notes").glob("*.enex"))
+    notes_dir = root / "notes"
+    if not notes_dir.is_dir():
+        raise BuildError("notes/ directory not found")
+    return sorted(notes_dir.glob("*.enex"))
 
 
 def _collect_trips(files):
     trips = {}
+    skipped = 0
     for path in files:
         data = path.read_bytes()
         fingerprint = hashlib.sha256(data).hexdigest()
         for note in parse_enex(data):
             trip = trip_from_note(note)
             if trip is None:
+                skipped += 1
                 continue
             if trip.slug in trips:
                 raise BuildError(
@@ -433,7 +438,7 @@ def _collect_trips(files):
             trip.fingerprint = fingerprint
             trip.note = note
             trips[trip.slug] = trip
-    return trips
+    return trips, skipped
 
 
 def _render_trip(root, trip):
@@ -464,14 +469,14 @@ def _stage(root, trips):
 def build(root, explicit=None):
     root = Path(root)
     files = _scan(root, explicit)
-    trips = _collect_trips(files)
+    trips, skipped = _collect_trips(files)
     manifest = load_manifest(root / "site.json")
     report = BuildReport()
 
     to_build = {}
     for slug, trip in trips.items():
         old = manifest.get(slug)
-        if (old is None or old.fingerprint != trip.fingerprint
+        if (explicit or old is None or old.fingerprint != trip.fingerprint
                 or not (root / slug).is_dir()):
             to_build[slug] = trip
             report.rebuilt.append(slug)
@@ -486,6 +491,9 @@ def build(root, explicit=None):
             shutil.move(str(tmp / slug), str(root / slug))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+    if skipped:
+        print(f"skipped {skipped} note(s) with non-matching title")
 
     if explicit:
         for slug in sorted(report.rebuilt):

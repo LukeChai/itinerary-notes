@@ -216,6 +216,18 @@ class TestTally(unittest.TestCase):
         self.assertNotIn("Tally", guide)
         self.assertIn("<div>Total", tally)
 
+    def test_styled_div_tally_heading(self):
+        for head in (
+            '<div style="text-align:start;"><b><span style="font-size: 18px;">Tally</span></b></div>',
+            '<div style="text-align: start;">'
+            '<span style="font-size: 18px; font-weight: bold;">Tally</span></div>',
+        ):
+            guide, tally = build.split_tally(
+                "<en-note><div>g</div>%s<div>Total: <b>¥1</b></div></en-note>" % head)
+            self.assertIn("<div>g</div>", guide)
+            self.assertNotIn("Tally", guide)
+            self.assertIn("<div>Total", tally)
+
     def test_money_is_styled(self):
         t = ('<div><b>Sub-Total: 123</b></div>'
              '<div><b>Sub-Total: 999</b></div>'
@@ -233,6 +245,14 @@ class TestTally(unittest.TestCase):
         out = build.style_tally('<div>Total: CHF 1,000.50</div>')
         self.assertIn('class="total-row"', out)
         self.assertIn('<span class="money">CHF 1,000.50</span>', out)
+
+    def test_styled_divs_and_loose_subtotal_casing(self):
+        t = ('<div style="text-align: start;">Sub Total:\xa0¥4280.08<br></div>'
+             '<div style="text-align:start;">sub-total: ¥8326.8</div>'
+             '<div style="text-align:start;">Total: ¥10355.95</div>')
+        out = build.style_tally(t)
+        self.assertEqual(out.count('class="subtotal"'), 2)
+        self.assertEqual(out.count('class="total-row"'), 1)
 
     def test_suffix_currency_kc(self):
         out = build.style_tally('<div>Museum Kč375</div><div>Hotel Kč 1,200.50</div>')

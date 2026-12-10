@@ -151,7 +151,7 @@ class Converted:
 
 
 _MEDIA_RE = re.compile(r'<en-media\b[^>]*?hash="([0-9a-fA-F]+)"[^>]*?/?>')
-_DIV_RE = re.compile(r"<div>((?:(?!<div>).)*?)</div>", re.S)
+_DIV_RE = re.compile(r"<div\b[^>]*>((?:(?!<div\b).)*?)</div>", re.S)
 _TAG_RE = re.compile(r"<[^>]+>")
 _HEAD_CLASS = {"▲": "h-city", "★": "h-spot", "※": "h-tip"}
 
@@ -201,7 +201,8 @@ def convert_body(enml, resources_by_md5, prefix):
 
 
 _TALLY_HEAD_RE = re.compile(
-    r'<div><b><span style="font-size:\s*18px;">Tally</span></b></div>'
+    r'<div\b[^>]*>\s*(?:<b>\s*)?<span\b[^>]*>\s*Tally\s*</span>\s*(?:</b>\s*)?</div>'
+    r'|<div\b[^>]*>\s*Tally\s*</div>'
     r'|<h1\b[^>]*>\s*Tally\s*:?\s*</h1>')
 _MONEY_RE = re.compile(
     r"(?:(?:CHF|NT\$|HK\$|USD|Kč|[¥$€£₩])\s?[\d][\d,]*(?:\.\d+)?"
@@ -219,10 +220,10 @@ def style_tally(html_text):
     s = re.sub(r"<span\b[^>]*>", "", html_text).replace("</span>", "")
 
     def row(m):
-        text = _TAG_RE.sub("", m.group(1)).lstrip()
-        if text.startswith("Sub-Total"):
+        text = _TAG_RE.sub("", m.group(1)).lstrip().lower()
+        if text.startswith("sub-total") or text.startswith("sub total"):
             cls = "subtotal"
-        elif text.startswith("Total") or text.startswith("Payment from "):
+        elif text.startswith("total") or text.startswith("payment from "):
             cls = "total-row"
         else:
             return m.group(0)

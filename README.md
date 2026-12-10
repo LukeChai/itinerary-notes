@@ -43,7 +43,7 @@ python -m http.server
 | `notes/` | Evernote 导出的 `.enex` 原文（可提交） |
 | `tools/build.py` | 生成脚本（仅 Python 标准库） |
 | `tools/test_build.py` | 单元测试：`python -m unittest tools.test_build` |
-| `<slug>/index.html` | 每篇行程生成的页面，图片在 `<slug>/images/` |
+| `trips/<slug>/index.html` | 每篇行程生成的页面，图片在 `trips/<slug>/images/` |
 | `assets/site.css` | 全站样式 |
 | `site.json` | 构建清单（行程元信息 + 内容指纹） |
 | `index.html` | 首页 |

@@ -217,7 +217,7 @@ class TestRender(unittest.TestCase):
         t = trip("italy", place="Italy & Co",
                  start=date(2017, 4, 29), end=date(2017, 5, 15), days=18)
         h = build.render_trip_page(t, "<div>g</div>", "<div>t</div>")
-        self.assertIn('href="../assets/site.css"', h)
+        self.assertIn('href="../../assets/site.css"', h)
         self.assertIn("Italy &amp; Co", h)
         self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
         self.assertIn('<div class="note"><div>g</div></div>', h)
@@ -241,8 +241,8 @@ class TestRender(unittest.TestCase):
         t = trip("italy", place="Italy", start=date(2017, 4, 29),
                  end=date(2017, 5, 15), days=18, cover="images/01.jpg")
         h = build.render_index([t])
-        self.assertIn('href="italy/index.html"', h)
-        self.assertIn('src="italy/images/01.jpg"', h)
+        self.assertIn('href="trips/italy/index.html"', h)
+        self.assertIn('src="trips/italy/images/01.jpg"', h)
         self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
         self.assertIn("还没有行程", build.render_index([]))
 
@@ -284,7 +284,7 @@ class TestBuild(unittest.TestCase):
         write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
         r1 = build.build(self.root)
         self.assertEqual(sorted(r1.rebuilt), ["alpha", "beta"])
-        sentinel = self.root / "alpha" / "KEEP"
+        sentinel = self.root / "trips" / "alpha" / "KEEP"
         sentinel.write_text("x")
         before = (self.root / "site.json").read_bytes()
         r2 = build.build(self.root)
@@ -301,26 +301,26 @@ class TestBuild(unittest.TestCase):
         (self.root / "notes" / "b.enex").unlink()
         r = build.build(self.root)
         self.assertEqual(r.removed, ["beta"])
-        self.assertFalse((self.root / "beta").exists())
+        self.assertFalse((self.root / "trips" / "beta").exists())
         self.assertNotIn("beta", (self.root / "site.json").read_text(encoding="utf-8"))
 
     def test_explicit_mode_touches_only_named_note(self):
         write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
         build.build(self.root)
-        (self.root / "beta" / "KEEP").write_text("x")
+        (self.root / "trips" / "beta" / "KEEP").write_text("x")
         manifest = (self.root / "site.json").read_bytes()
         (self.root / "notes" / "a.enex").write_bytes(trip_enex("Alpha", dates="2020/1/1-2020/1/9"))
         build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
-        self.assertTrue((self.root / "beta" / "KEEP").exists())
+        self.assertTrue((self.root / "trips" / "beta" / "KEEP").exists())
         self.assertEqual((self.root / "site.json").read_bytes(), manifest)
-        self.assertIn("2020/1/9", (self.root / "alpha" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("2020/1/9", (self.root / "trips" / "alpha" / "index.html").read_text(encoding="utf-8"))
 
     def test_slug_collisions_are_fatal_before_writing(self):
         (self.root / "notes" / "x.enex").write_bytes(trip_enex("Same Place"))
         (self.root / "notes" / "y.enex").write_bytes(trip_enex("Same Place"))
         with self.assertRaises(build.BuildError):
             build.build(self.root)
-        self.assertFalse((self.root / "same-place").exists())
+        self.assertFalse((self.root / "trips" / "same-place").exists())
 
     def test_reserved_slug_is_fatal(self):
         write_notes(self.root, a=trip_enex("assets"))
@@ -330,7 +330,7 @@ class TestBuild(unittest.TestCase):
     def test_missing_hash_aborts_atomically(self):
         write_notes(self.root, a=trip_enex("Alpha"))
         build.build(self.root)
-        sentinel = self.root / "alpha" / "KEEP"
+        sentinel = self.root / "trips" / "alpha" / "KEEP"
         sentinel.write_text("x")
         bad = make_enex("Itinerary&Tally(Bad, 2020/1/1-2020/1/2)",
                         '<en-note><en-media type="image/jpeg" hash="deadbeef"/></en-note>')
@@ -338,7 +338,7 @@ class TestBuild(unittest.TestCase):
         with self.assertRaises(build.BuildError):
             build.build(self.root)
         self.assertTrue(sentinel.exists())
-        self.assertFalse((self.root / "bad").exists())
+        self.assertFalse((self.root / "trips" / "bad").exists())
 
     def test_non_matching_titles_are_skipped(self):
         write_notes(self.root, a=trip_enex("Alpha"))
@@ -352,10 +352,10 @@ class TestBuild(unittest.TestCase):
     def test_explicit_mode_forces_rebuild_of_unchanged_file(self):
         write_notes(self.root, a=trip_enex("Alpha"))
         build.build(self.root)
-        (self.root / "alpha" / "KEEP").write_text("x")
+        (self.root / "trips" / "alpha" / "KEEP").write_text("x")
         r = build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
         self.assertEqual(r.rebuilt, ["alpha"])
-        self.assertFalse((self.root / "alpha" / "KEEP").exists())
+        self.assertFalse((self.root / "trips" / "alpha" / "KEEP").exists())
 
     def test_missing_notes_dir_is_fatal(self):
         shutil.rmtree(self.root / "notes")

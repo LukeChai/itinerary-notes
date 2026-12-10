@@ -294,7 +294,7 @@ def render_trip_page(trip, guide_html, tally_html):
         '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>{place}</title>"
-        '<link rel="stylesheet" href="../assets/site.css"></head><body>'
+        '<link rel="stylesheet" href="../../assets/site.css"></head><body>'
         '<header class="hero"><div class="hero-inner">'
         '<a class="back" href="../index.html">← 全部行程</a>'
         f"<h1>{place}</h1>{meta_html}</div></header>"
@@ -310,9 +310,9 @@ def render_index(trips):
         slug = html.escape(t.slug)
         img = ""
         if t.cover:
-            img = f'<img src="{slug}/{html.escape(t.cover)}" loading="lazy" alt="">'
+            img = f'<img src="trips/{slug}/{html.escape(t.cover)}" loading="lazy" alt="">'
         cards.append(
-            f'<a class="trip-card" href="{slug}/index.html">{img}'
+            f'<a class="trip-card" href="trips/{slug}/index.html">{img}'
             f'<div class="body"><p class="t">{html.escape(t.place)}</p>'
             f'<div class="m">{html.escape(display_dates(t))}</div></div></a>')
     if cards:
@@ -329,7 +329,7 @@ def render_index(trips):
         + body + "</body></html>")
 
 
-RESERVED = {"assets", "notes", "tools", "docs", "samples", ".git"}
+RESERVED = {"assets", "notes", "tools", "docs", "samples", "trips", ".git"}
 
 
 def trip_from_note(note):
@@ -477,7 +477,7 @@ def build(root, explicit=None):
     for slug, trip in trips.items():
         old = manifest.get(slug)
         if (explicit or old is None or old.fingerprint != trip.fingerprint
-                or not (root / slug).is_dir()):
+                or not (root / "trips" / slug).is_dir()):
             to_build[slug] = trip
             report.rebuilt.append(slug)
         else:
@@ -487,8 +487,8 @@ def build(root, explicit=None):
     tmp = _stage(root, to_build)
     try:
         for slug in to_build:
-            shutil.rmtree(root / slug, ignore_errors=True)
-            shutil.move(str(tmp / slug), str(root / slug))
+            shutil.rmtree(root / "trips" / slug, ignore_errors=True)
+            shutil.move(str(tmp / slug), str(root / "trips" / slug))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -502,9 +502,10 @@ def build(root, explicit=None):
 
     for slug in sorted(manifest):
         if slug not in trips:
-            shutil.rmtree(root / slug, ignore_errors=True)
+            shutil.rmtree(root / "trips" / slug, ignore_errors=True)
             report.removed.append(slug)
 
+    (root / "trips").mkdir(exist_ok=True)
     (root / "assets").mkdir(exist_ok=True)
     _write_atomic(root / "assets" / "site.css", SITE_CSS)
     _write_json(root / "site.json",

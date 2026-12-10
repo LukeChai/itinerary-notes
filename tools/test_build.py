@@ -248,6 +248,17 @@ class TestTally(unittest.TestCase):
         self.assertNotIn("Tally", guide)
         self.assertIn("<div>Total", tally)
 
+    def test_split_rebalances_outer_wrappers(self):
+        # HTML exports wrap the note in <div><span>, so the split point sits
+        # inside an open container. Each half must be self-contained.
+        note = ('<div><span><div>g</div>%s<div>t</div></span></div>' % self.HEAD)
+        guide, tally = build.split_tally(note)
+        self.assertTrue(guide.endswith("</span></div>"), guide[-40:])
+        self.assertTrue(tally.startswith("<div><span>"), tally[:40])
+        for part in (guide, tally):
+            self.assertEqual(part.count("<div"), part.count("</div>"), part[-60:])
+            self.assertEqual(part.count("<span"), part.count("</span>"), part[-60:])
+
     def test_styled_div_tally_heading(self):
         for head in (
             '<div style="text-align:start;"><b><span style="font-size: 18px;">Tally</span></b></div>',

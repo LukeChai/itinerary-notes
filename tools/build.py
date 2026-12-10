@@ -378,11 +378,42 @@ _MONEY_RE = re.compile(
     r"|[\d][\d,]*(?:\.\d+)?\s?Kč)")
 
 
+_VOID_TAGS = {"br", "img", "meta", "link", "col", "hr", "input", "source", "wbr"}
+
+
+def _open_tags_at(text):
+    """Return the still-open container tags at the end of `text`, outermost first."""
+    stack = []
+    for m in re.finditer(r"<(/?)([a-zA-Z][\w-]*)([^>]*?)(/?)>", text):
+        closing, tag, _, self_closing = m.group(1), m.group(2).lower(), m.group(3), m.group(4)
+        if tag in _VOID_TAGS or self_closing:
+            continue
+        if closing:
+            for i in range(len(stack) - 1, -1, -1):
+                if stack[i][0] == tag:
+                    del stack[i:]
+                    break
+        else:
+            stack.append((tag, m.group(0)))
+    return stack
+
+
 def split_tally(enml):
+    """Split the Tally section out.
+
+    HTML exports wrap the whole note in an outer <div><span>, so the Tally
+    heading can sit inside containers that are still open. Close them at the
+    end of the guide half (and reopen them in the tally half) so the two parts
+    stay independent blocks instead of nesting the tally card in the note card.
+    """
     m = _TALLY_HEAD_RE.search(enml)
     if not m:
         return enml, None
-    return enml[:m.start()], enml[m.end():]
+    prefix, suffix = enml[:m.start()], enml[m.end():]
+    open_tags = _open_tags_at(prefix)
+    closers = "".join(f"</{tag}>" for tag, _ in reversed(open_tags))
+    openers = "".join(tag for _, tag in open_tags)
+    return prefix + closers, openers + suffix
 
 
 def style_tally(html_text):

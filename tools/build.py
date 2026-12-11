@@ -518,6 +518,10 @@ img.note-img{display:inline-block;vertical-align:top;max-width:100%;height:auto;
 .trip-card .t{font-size:17px;font-weight:700;margin:0 0 4px}
 .trip-card .m{color:var(--muted);font-size:13px}
 .empty{color:var(--muted)}
+.to-top-row{text-align:center;margin:28px 0 8px}
+.to-top{display:inline-block;padding:8px 18px;border-radius:999px;background:var(--card);
+ color:var(--accent);text-decoration:none;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+html{scroll-behavior:smooth}
 @media(min-width:720px){.note{padding:28px 32px}header.hero{padding:40px 20px 28px}h1{font-size:26px}
  .index-grid{grid-template-columns:1fr 1fr}}
 @media(min-width:960px){.wrap{padding:0 16px 80px}
@@ -556,11 +560,12 @@ def render_trip_page(trip, guide_html, tally_html):
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>{place}</title>"
         '<link rel="stylesheet" href="../../assets/site.css"></head><body>'
-        '<header class="hero"><div class="hero-inner">'
+        '<header class="hero" id="top"><div class="hero-inner">'
         '<a class="back" href="../../index.html">← 全部行程</a>'
         f"<h1>{place}</h1>{meta_html}</div></header>"
         f'<div class="wrap"><div class="note">{guide_html}</div>'
         + tally +
+        '<div class="to-top-row"><a class="to-top" href="#top">↑ 回到顶部</a></div>'
         "</div></body></html>")
 
 

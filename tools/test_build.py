@@ -493,6 +493,8 @@ class TestRender(unittest.TestCase):
         self.assertIn('<div class="note"><div>g</div></div>', h)
         self.assertIn('class="tally-card"', h)
         self.assertIn("Expense", h)
+        self.assertIn('<header class="hero" id="top">', h)
+        self.assertIn('<a class="to-top" href="#top">', h)
 
     def test_trip_page_without_tally_or_dates(self):
         h = build.render_trip_page(trip("x", dates_text="2017?"), "<div>g</div>", None)

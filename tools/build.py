@@ -416,6 +416,30 @@ def split_tally(enml):
     return prefix + closers, openers + suffix
 
 
+_CHECK_HEAD_RE = re.compile(
+    r'<(?:div|h[1-6])\b[^>]*>\s*(?:<[^>]+>\s*)*'
+    r'Check\s?list\s*(?:<[^>]+>\s*)*</(?:div|h[1-6])>',
+    re.I)
+_SECTION_HEAD_RE = re.compile(
+    r'<(?:div|h[1-6])\b[^>]*>\s*(?:<[^>]+>\s*)*'
+    r'(?:Address|Tally\s*[:：]?)\s*(?:<[^>]+>\s*)*</(?:div|h[1-6])>',
+    re.I)
+
+
+def strip_checklist(html_text):
+    """Drop a 'Check list' section; keep any later Address/Tally section."""
+    m = _CHECK_HEAD_RE.search(html_text)
+    if not m:
+        return html_text
+    stop = _SECTION_HEAD_RE.search(html_text, m.end())
+    head = html_text[:m.start()]
+    open_tags = _open_tags_at(head)
+    closers = "".join(f"</{tag}>" for tag, _ in reversed(open_tags))
+    if not stop:
+        return head + closers
+    return head + closers + "".join(tag for _, tag in open_tags) + html_text[stop.start():]
+
+
 def style_tally(html_text):
     s = re.sub(r"<span\b[^>]*>", "", html_text).replace("</span>", "")
 
@@ -675,7 +699,8 @@ def _render_trip(root, trip):
     converted = convert_body(trip.note.enml, {r.md5: r for r in trip.note.resources},
                              "images/")
     guide, tally = split_tally(converted.html)
-    tally_html = style_tally(tally) if tally is not None else None
+    guide = strip_checklist(guide)
+    tally_html = style_tally(strip_checklist(tally)) if tally is not None else None
     trip.cover = f"images/{converted.cover_image}" if converted.cover_image else None
     return converted.files, render_trip_page(trip, guide, tally_html)
 

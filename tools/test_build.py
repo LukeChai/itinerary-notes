@@ -259,6 +259,34 @@ class TestTally(unittest.TestCase):
             self.assertEqual(part.count("<div"), part.count("</div>"), part[-60:])
             self.assertEqual(part.count("<span"), part.count("</span>"), part[-60:])
 
+    def test_strip_checklist_removes_tail(self):
+        for head in (
+            '<div><b>Check list</b></div>',
+            '<div>Check list</div>',
+            '<div><span style="word-wrap: break-word;"><b style="font-size: 18px;">'
+            'Check list</b><br></span></div>',
+            '<div style="text-align:start;"><b>Check list</b></div>',
+            '<div><b><span style="font-family: Calibri;"><span style="font-size: 24px;">'
+            '<u>Checklist</u></span></span></b></div>',
+        ):
+            html = "<div>guide</div>%s<div>passport</div><div>socks</div>" % head
+            self.assertEqual(build.strip_checklist(html), "<div>guide</div>", head)
+
+    def test_strip_checklist_keeps_later_section(self):
+        html = ('<div>guide</div><div><b>Check list</b></div><div>passport</div>'
+                '<div><b>Address</b></div><div>x</div>')
+        self.assertEqual(build.strip_checklist(html),
+                         '<div>guide</div><div><b>Address</b></div><div>x</div>')
+
+    def test_strip_checklist_balanced_in_wrapper(self):
+        html = '<div><span><div>g</div><div>Check list</div><div>x</div></span></div>'
+        self.assertEqual(build.strip_checklist(html),
+                         '<div><span><div>g</div></span></div>')
+
+    def test_strip_checklist_without_heading_is_noop(self):
+        html = "<div>guide</div><div>no checklist here</div>"
+        self.assertEqual(build.strip_checklist(html), html)
+
     def test_styled_div_tally_heading(self):
         for head in (
             '<div style="text-align:start;"><b><span style="font-size: 18px;">Tally</span></b></div>',

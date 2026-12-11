@@ -302,7 +302,8 @@ def days_from_body(enml):
 def format_dates(start, end, fallback):
     if start is None or end is None:
         return fallback
-    return f"{start.year}/{start.month}/{start.day} – {end.year}/{end.month}/{end.day}"
+    return (f"{start.year:04d}/{start.month:02d}/{start.day:02d} – "
+            f"{end.year:04d}/{end.month:02d}/{end.day:02d}")
 
 
 @dataclass

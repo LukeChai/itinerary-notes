@@ -112,7 +112,10 @@ class TestHelpers(unittest.TestCase):
     def test_format_dates(self):
         d = (date(2017, 4, 29), date(2017, 5, 15))
         self.assertEqual(build.format_dates(*d, fallback="x"),
-                         "2017/4/29 – 2017/5/15")
+                         "2017/04/29 – 2017/05/15")
+        self.assertEqual(build.format_dates(*(date(2024, 9, 20), date(2024, 10, 8)),
+                                            fallback="x"),
+                         "2024/09/20 – 2024/10/08")
         self.assertEqual(build.format_dates(None, None, fallback="2017?!"),
                          "2017?!")
 
@@ -465,7 +468,7 @@ class TestHtmlExport(unittest.TestCase):
         self.assertEqual(sorted(r.rebuilt),
                          ["beta-2020-01-01", "france-2024-09-20"])
         page = (self.dir / "trips" / "france-2024-09-20" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("2024/9/20 – 2024/10/8", page)
+        self.assertIn("2024/09/20 – 2024/10/08", page)
 
 
 def trip(slug, place="Place", start=None, end=None, days=None, cover=None,
@@ -489,7 +492,7 @@ class TestRender(unittest.TestCase):
         self.assertIn('href="../../assets/site.css"', h)
         self.assertIn('<a class="back" href="../../index.html">', h)
         self.assertIn("Italy &amp; Co", h)
-        self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
+        self.assertIn("2017/04/29 – 2017/05/15 · 18 天", h)
         self.assertIn('<div class="note"><div>g</div></div>', h)
         self.assertIn('class="tally-card"', h)
         self.assertIn("Expense", h)
@@ -515,7 +518,7 @@ class TestRender(unittest.TestCase):
         h = build.render_index([t])
         self.assertIn('href="trips/italy/index.html"', h)
         self.assertIn('src="trips/italy/images/01.jpg"', h)
-        self.assertIn("2017/4/29 – 2017/5/15 · 18 天", h)
+        self.assertIn("2017/04/29 – 2017/05/15 · 18 天", h)
         self.assertIn("还没有行程", build.render_index([]))
 
 
@@ -585,7 +588,7 @@ class TestBuild(unittest.TestCase):
         build.build(self.root, explicit=[self.root / "notes" / "a.enex"])
         self.assertTrue((self.root / "trips" / "beta-2020-01-01" / "KEEP").exists())
         self.assertEqual((self.root / "site.json").read_bytes(), manifest)
-        self.assertIn("2020/1/9", (self.root / "trips" / "alpha-2020-01-01" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("2020/01/09", (self.root / "trips" / "alpha-2020-01-01" / "index.html").read_text(encoding="utf-8"))
 
     def test_slug_collisions_are_fatal_before_writing(self):
         (self.root / "notes" / "x.enex").write_bytes(trip_enex("Same Place"))

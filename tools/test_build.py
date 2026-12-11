@@ -575,6 +575,22 @@ class TestBuild(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_build_writes_body_fragment(self):
+        write_notes(self.root, a=trip_enex("Alpha"))
+        build.build(self.root)
+        frag = (self.root / "trips" / "alpha-2020-01-01" / "body.html").read_text(encoding="utf-8")
+        self.assertIn('src="trips/alpha-2020-01-01/images/01.jpg"', frag)
+        self.assertIn('<div class="note">', frag)
+        self.assertNotIn("<html", frag)
+
+    def test_missing_body_fragment_forces_rebuild(self):
+        write_notes(self.root, a=trip_enex("Alpha"))
+        build.build(self.root)
+        (self.root / "trips" / "alpha-2020-01-01" / "body.html").unlink()
+        r = build.build(self.root)
+        self.assertEqual(r.rebuilt, ["alpha-2020-01-01"])
+        self.assertTrue((self.root / "trips" / "alpha-2020-01-01" / "body.html").exists())
+
     def test_incremental_second_run_leaves_page_untouched(self):
         write_notes(self.root, a=trip_enex("Alpha"), b=trip_enex("Beta"))
         r1 = build.build(self.root)

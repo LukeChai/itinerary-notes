@@ -720,19 +720,21 @@ def _render_trip(root, trip):
     guide = strip_checklist(guide)
     tally_html = style_tally(strip_checklist(tally)) if tally is not None else None
     trip.cover = f"images/{converted.cover_image}" if converted.cover_image else None
-    return converted.files, render_trip_page(trip, guide, tally_html)
+    return (converted.files, render_trip_page(trip, guide, tally_html),
+            render_body_fragment(trip, guide, tally_html))
 
 
 def _stage(root, trips):
     tmp = Path(tempfile.mkdtemp(prefix=".build-tmp-", dir=root))
     try:
         for slug, trip in trips.items():
-            files, page = _render_trip(root, trip)
+            files, page, fragment = _render_trip(root, trip)
             d = tmp / slug
             (d / "images").mkdir(parents=True)
             for name, data in files:
                 (d / "images" / name).write_bytes(data)
             (d / "index.html").write_text(page, encoding="utf-8", newline="\n")
+            (d / "body.html").write_text(fragment, encoding="utf-8", newline="\n")
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
@@ -750,7 +752,8 @@ def build(root, explicit=None, fetch=urlopen):
     for slug, trip in trips.items():
         old = manifest.get(slug)
         if (explicit or old is None or old.fingerprint != trip.fingerprint
-                or not (root / "trips" / slug).is_dir()):
+                or not (root / "trips" / slug).is_dir()
+                or not (root / "trips" / slug / "body.html").exists()):
             to_build[slug] = trip
             report.rebuilt.append(slug)
         else:

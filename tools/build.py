@@ -559,6 +559,8 @@ a{color:var(--pine);text-decoration:none}
   margin:40px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--rule);
 }
 .doc h3:first-child{margin-top:0}
+.doc .note{background:none;padding:0;margin:0}
+.doc .tally{padding:0;margin:34px 0 0}
 
 /* city / spot structure inside a trip */
 .h-city{font:600 24px/1.4 "Newsreader","Noto Serif TC",serif;color:var(--pine);

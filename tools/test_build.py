@@ -549,14 +549,30 @@ class TestRender(unittest.TestCase):
         self.assertEqual([t.slug for t in build.index_order([c, a, d, b])],
                          ["b", "a", "d", "c"])
 
-    def test_index_cards_and_empty(self):
+    def test_index_split_layout_and_links(self):
         t = trip("italy", place="Italy", start=date(2017, 4, 29),
                  end=date(2017, 5, 15), days=18, cover="images/01.jpg")
         h = build.render_index([t])
+        self.assertIn('<aside class="rail"', h)
+        self.assertIn('<main class="pane"', h)
         self.assertIn('href="trips/italy/index.html"', h)
-        self.assertIn('src="trips/italy/images/01.jpg"', h)
-        self.assertIn("2017/04/29 – 2017/05/15 · 18 天", h)
+        self.assertIn('data-slug="italy"', h)
+        self.assertIn('data-title="Italy"', h)
+        self.assertIn('data-meta="2017/04/29 – 2017/05/15 · 18 天"', h)
+        self.assertIn('<div class="year">2017</div>', h)
+        self.assertIn("2017/04/29 – 2017/05/15", h)
+        self.assertIn('fetch("trips/" + slug + "/body.html"', h)
+        self.assertIn("AbortController", h)
+        self.assertIn('matchMedia("(min-width:960px)")', h)
+        self.assertIn("history.replaceState", h)
+        self.assertIn('href="assets/site.css"', h)
+        self.assertIn("<script>", h)
         self.assertIn("还没有行程", build.render_index([]))
+
+    def test_index_year_groups_by_end_year(self):
+        t = trip("russia", start=date(2023, 12, 21), end=date(2024, 1, 2))
+        self.assertEqual(build.index_year(t), 2024)
+        self.assertIsNone(build.index_year(trip("x", dates_text="unknown")))
 
 
 def write_notes(root, **files):

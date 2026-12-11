@@ -693,30 +693,146 @@ def render_trip_page(trip, guide_html, tally_html):
         '<a class="to-top" href="#top">↑ 回到顶部</a></main></body></html>')
 
 
+def index_year(trip):
+    if trip.end is not None:
+        return trip.end.year
+    if trip.start is not None:
+        return trip.start.year
+    return None
+
+
 def render_index(trips):
     ordered = index_order(trips)
-    cards = []
+    if not ordered:
+        return (
+            '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            "<title>旅行攻略</title>" + FONT_LINKS +
+            '<link rel="stylesheet" href="assets/site.css"></head>'
+            '<body><p class="empty">还没有行程</p></body></html>')
+
+    items = []
+    current = object()
     for t in ordered:
+        year = index_year(t)
+        if year != current:
+            current = year
+            items.append(f'<div class="year">{year if year is not None else "未标日期"}</div>')
         slug = html.escape(t.slug)
-        img = ""
-        if t.cover:
-            img = f'<img src="trips/{slug}/{html.escape(t.cover)}" loading="lazy" alt="">'
-        cards.append(
-            f'<a class="trip-card" href="trips/{slug}/index.html">{img}'
-            f'<div class="body"><p class="t">{html.escape(t.place)}</p>'
-            f'<div class="m">{html.escape(display_dates(t))}</div></div></a>')
-    if cards:
-        body = '<div class="wrap"><div class="index-grid">' + "".join(cards) + "</div></div>"
-    else:
-        body = '<div class="wrap"><p class="empty">还没有行程</p></div>'
+        place = html.escape(t.place)
+        meta = html.escape(display_dates(t))
+        days = f'<span class="days">{t.days} 天</span>' if t.days is not None else ""
+        items.append(
+            f'<a class="trip" href="trips/{slug}/index.html" data-slug="{slug}"'
+            f' data-title="{place}" data-meta="{meta}">'
+            f'<span class="row1"><span class="name">{place}</span>{days}</span>'
+            f'<span class="dates">{meta}</span></a>')
+    rail_items = "".join(items)
+
+    latest = ordered[0]
+    latest_slug = html.escape(latest.slug)
+    latest_title = html.escape(latest.place)
+    latest_meta = html.escape(display_dates(latest))
+
     return (
         '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        "<title>旅行攻略</title>"
+        "<title>旅行攻略</title>" + FONT_LINKS +
         '<link rel="stylesheet" href="assets/site.css"></head><body>'
-        '<header class="hero"><div class="hero-inner"><h1>旅行攻略</h1>'
-        f'<div class="meta">{len(ordered)} 篇</div></div></header>'
-        + body + "</body></html>")
+        '<div class="shell">'
+        '<aside class="rail" aria-label="行程列表">'
+        '<div class="brand"><h1>旅行攻略</h1>'
+        f'<div class="sub">{len(ordered)} 篇</div></div>'
+        f'<nav id="trips">{rail_items}</nav></aside>'
+        '<main class="pane" id="pane">'
+        '<div class="pane-head"><div class="eyebrow">'
+        f'<h2 id="ph-title">{latest_title}</h2>'
+        f'<a class="open" id="ph-open" href="trips/{latest_slug}/index.html">在单独页面打开</a>'
+        f'</div><div class="meta" id="ph-meta">{latest_meta}</div></div>'
+        '<div class="pane-body" id="pane-body">'
+        '<p class="placeholder">选择左侧行程阅读。</p></div>'
+        "</main></div>"
+        + _INDEX_SCRIPT +
+        "</body></html>")
+
+
+_INDEX_SCRIPT = """<script>
+(function () {
+  var wide = matchMedia("(min-width:960px)");
+  var pane = document.getElementById("pane");
+  var paneBody = document.getElementById("pane-body");
+  var titleEl = document.getElementById("ph-title");
+  var metaEl = document.getElementById("ph-meta");
+  var openEl = document.getElementById("ph-open");
+  var links = [].slice.call(document.querySelectorAll(".trip"));
+  var bySlug = {};
+  links.forEach(function (a) { bySlug[a.dataset.slug] = a; });
+  var ctrl = null;
+  var first = true;
+
+  function skeleton() {
+    paneBody.innerHTML = '<p class="placeholder">载入中…</p>';
+  }
+
+  function fail(slug) {
+    paneBody.innerHTML = '<p class="placeholder">这篇行程暂时载入失败。'
+      + '<a href="trips/' + slug + '/index.html">在单独页面打开</a></p>';
+  }
+
+  function mark(slug) {
+    links.forEach(function (a) {
+      a.setAttribute("aria-current", a.dataset.slug === slug ? "true" : "false");
+    });
+    var a = bySlug[slug];
+    if (a && first) { a.scrollIntoView({ block: "nearest" }); first = false; }
+  }
+
+  function load(slug) {
+    if (!wide.matches) return;
+    var a = bySlug[slug] || links[0];
+    if (!a) return;
+    slug = a.dataset.slug;
+    if (ctrl) ctrl.abort();
+    ctrl = new AbortController();
+    var signal = ctrl.signal;
+
+    skeleton();
+    fetch("trips/" + slug + "/body.html", { signal: signal })
+      .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .then(function (t) {
+        paneBody.innerHTML = '<article class="doc">' + t + '</article>';
+        titleEl.textContent = a.dataset.title;
+        metaEl.textContent = a.dataset.meta;
+        openEl.href = "trips/" + slug + "/index.html";
+        document.title = a.dataset.title + " · 旅行攻略";
+        mark(slug);
+        pane.scrollTop = 0;
+        try { history.replaceState(null, "", "#" + slug); } catch (e) {}
+      })
+      .catch(function (e) {
+        if (e && e.name === "AbortError") return;
+        fail(slug);
+      });
+  }
+
+  document.getElementById("trips").addEventListener("click", function (e) {
+    var a = e.target.closest(".trip");
+    if (!a || !wide.matches) return;
+    e.preventDefault();
+    load(a.dataset.slug);
+  });
+
+  window.addEventListener("hashchange", function () {
+    load(location.hash.slice(1));
+  });
+
+  wide.addEventListener("change", function () {
+    if (wide.matches) load(location.hash.slice(1));
+  });
+
+  if (wide.matches) load(location.hash.slice(1));
+})();
+</script>"""
 
 
 RESERVED = {"assets", "notes", "tools", "docs", "samples", "trips", ".git"}

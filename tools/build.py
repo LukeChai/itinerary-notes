@@ -659,6 +659,10 @@ def index_order(trips):
 _TALLY_BLOCK = ('<section class="tally"><h2 class="sec-title">Tally 帳目</h2>'
                 "{}</section>")
 
+FONT_LINKS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
+              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+              '<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">')
+
 
 def render_body_fragment(trip, guide_html, tally_html):
     frag = f'<div class="note">{guide_html}</div>'
@@ -674,21 +678,19 @@ def render_trip_page(trip, guide_html, tally_html):
     meta_html = f'<div class="meta">{html.escape(meta)}</div>' if meta else ""
     tally = ""
     if tally_html is not None:
-        tally = ('<div class="section-label">Expense</div>'
-                 '<div class="tally-card"><h2 class="sec-title">Tally 帳目</h2>'
-                 + tally_html + "</div>")
+        tally = _TALLY_BLOCK.format(tally_html)
     return (
         '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>{place}</title>"
+        + FONT_LINKS +
         '<link rel="stylesheet" href="../../assets/site.css"></head><body>'
         '<header class="hero" id="top"><div class="hero-inner">'
         '<a class="back" href="../../index.html">← 全部行程</a>'
         f"<h1>{place}</h1>{meta_html}</div></header>"
-        f'<div class="wrap"><div class="note">{guide_html}</div>'
+        f'<main class="wrap"><div class="note">{guide_html}</div>'
         + tally +
-        '<div class="to-top-row"><a class="to-top" href="#top">↑ 回到顶部</a></div>'
-        "</div></body></html>")
+        '<a class="to-top" href="#top">↑ 回到顶部</a></main></body></html>')
 
 
 def render_index(trips):

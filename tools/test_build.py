@@ -507,18 +507,18 @@ class TestRender(unittest.TestCase):
                  start=date(2017, 4, 29), end=date(2017, 5, 15), days=18)
         h = build.render_trip_page(t, "<div>g</div>", "<div>t</div>")
         self.assertIn('href="../../assets/site.css"', h)
+        self.assertIn('href="https://fonts.googleapis.com/css2?family=Newsreader', h)
         self.assertIn('<a class="back" href="../../index.html">', h)
         self.assertIn("Italy &amp; Co", h)
         self.assertIn("2017/04/29 – 2017/05/15 · 18 天", h)
         self.assertIn('<div class="note"><div>g</div></div>', h)
-        self.assertIn('class="tally-card"', h)
-        self.assertIn("Expense", h)
-        self.assertIn('<header class="hero" id="top">', h)
+        self.assertIn('<section class="tally">', h)
+        self.assertNotIn("section-label", h)
         self.assertIn('<a class="to-top" href="#top">', h)
 
     def test_trip_page_without_tally_or_dates(self):
         h = build.render_trip_page(trip("x", dates_text="2017?"), "<div>g</div>", None)
-        self.assertNotIn('class="tally-card"', h)
+        self.assertNotIn('<section class="tally">', h)
         self.assertIn("2017?", h)
 
     def test_body_fragment_rewrites_resource_paths(self):

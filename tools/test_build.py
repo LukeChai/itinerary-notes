@@ -479,9 +479,26 @@ def trip(slug, place="Place", start=None, end=None, days=None, cover=None,
 
 
 class TestCss(unittest.TestCase):
-    def test_tables_are_styled(self):
-        for rule in (".note table{", ".note td,.note th{"):
+    def test_shared_design_tokens(self):
+        for rule in ("--paper:#e9ece6", "--surface:#f6f7f3", "--ink:#14211c",
+                     "--pine:#1b635c", "--clay:#a5502f"):
             self.assertIn(rule, build.SITE_CSS)
+
+    def test_split_shell_layout(self):
+        self.assertIn(".shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr)",
+                      build.SITE_CSS)
+        self.assertIn(".rail::-webkit-scrollbar{display:none}", build.SITE_CSS)
+        self.assertIn("@media(max-width:959px)", build.SITE_CSS)
+        self.assertIn(".doc > p{max-width:46rem}", build.SITE_CSS)
+        self.assertIn('.trip[aria-current="true"]', build.SITE_CSS)
+
+    def test_typography_and_tables(self):
+        self.assertIn('"Noto Serif TC","Songti TC",serif', build.SITE_CSS)
+        self.assertIn("Newsreader", build.SITE_CSS)
+        self.assertIn(".note table{", build.SITE_CSS)
+        self.assertIn(".note td,.note th{", build.SITE_CSS)
+        self.assertIn(".money{color:var(--clay)", build.SITE_CSS)
+        self.assertIn(".to-top{position:fixed", build.SITE_CSS)
 
 
 class TestRender(unittest.TestCase):

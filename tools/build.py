@@ -547,6 +547,18 @@ def index_order(trips):
     return sorted(trips, key=key)
 
 
+_TALLY_BLOCK = ('<section class="tally"><h2 class="sec-title">Tally 帳目</h2>'
+                "{}</section>")
+
+
+def render_body_fragment(trip, guide_html, tally_html):
+    frag = f'<div class="note">{guide_html}</div>'
+    if tally_html is not None:
+        frag += _TALLY_BLOCK.format(tally_html)
+    return re.sub(r'\b(src|href)="images/',
+                  rf'\1="trips/{trip.slug}/images/', frag)
+
+
 def render_trip_page(trip, guide_html, tally_html):
     place = html.escape(trip.place)
     meta = display_dates(trip)

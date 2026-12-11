@@ -504,6 +504,26 @@ class TestRender(unittest.TestCase):
         self.assertNotIn('class="tally-card"', h)
         self.assertIn("2017?", h)
 
+    def test_body_fragment_rewrites_resource_paths(self):
+        t = trip("italy-2017-04-29", place="Italy")
+        guide = ('<div>g</div><img class="note-img" src="images/01.jpg" alt="">'
+                 '<a class="file-link" href="images/02.bin">02.bin</a>')
+        frag = build.render_body_fragment(t, guide, "<div>Total: ¥1</div>")
+        self.assertIn('src="trips/italy-2017-04-29/images/01.jpg"', frag)
+        self.assertIn('href="trips/italy-2017-04-29/images/02.bin"', frag)
+        self.assertNotIn('src="images/', frag)
+        self.assertNotIn('href="images/', frag)
+        self.assertIn('<section class="tally">', frag)
+        self.assertIn("Tally 帳目", frag)
+        self.assertNotIn("<html", frag)
+        self.assertNotIn("<head", frag)
+
+    def test_body_fragment_without_tally_or_images(self):
+        frag = build.render_body_fragment(trip("x"), "<div>plain</div>", None)
+        self.assertIn('<div class="note"><div>plain</div></div>', frag)
+        self.assertNotIn('class="tally"', frag)
+        self.assertNotIn("images/", frag)
+
     def test_index_order(self):
         a = trip("a", start=date(2020, 1, 1), end=date(2020, 2, 1))
         b = trip("b", start=date(2021, 1, 1), end=date(2021, 2, 1))
